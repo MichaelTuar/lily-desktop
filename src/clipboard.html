@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Remind-Me clipboard (desktop window) — the same notes the phone's clipboard
+     panel edits and Lily reads in chat. main.js reads/writes
+     data/clipboard.json directly over a two-call bridge; no backend required.
+     Plain HTML/JS on purpose — the zero-dependency grain of the whole project. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Remind-me clipboard</title>
+<style>
+  body { background: #14161c; color: #e6edf7; font-family: 'Segoe UI', system-ui, sans-serif; padding: 18px; margin: 0; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  .sub { font-size: 11px; color: #9fb0cc; margin-bottom: 12px; line-height: 1.5; }
+  #list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; max-height: 300px; overflow-y: auto; }
+  .note { display: flex; align-items: center; gap: 8px; background: #1c2029; border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  .note span { flex: 1; word-break: break-word; }
+  .note button { background: none; border: none; color: #dd6b5f; font-size: 15px; cursor: pointer; padding: 0 4px; }
+  #empty { font-size: 12px; color: #8494b0; margin-bottom: 10px; }
+  .row { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; background: #0d0f14; color: #e6edf7; border: 1px solid #2d3748; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-family: inherit; }
+  input[type=text]:focus { outline: none; border-color: #4a5568; }
+  button.btn { background: #2a2f3a; color: #e6edf7; border: none; border-radius: 16px; padding: 8px 16px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  button.btn:hover { background: #3a4150; }
+  button.primary { background: #3a5a8c; }
+  button.primary:hover { background: #46699e; }
+  #clearAll { margin-top: 10px; font-size: 11px; padding: 5px 10px; color: #dd6b5f; background: none; border: none; cursor: pointer; font-family: inherit; }
+  #status { font-size: 11px; color: #9fb0cc; min-height: 16px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Remind-me clipboard</h1>
+<div class="sub">Notes you want Lily to remember. Lily reads this when you ask "what's on today's agenda?",
+and adds to it when you say "remind me about…" in chat. Stored on this PC — never logged, never uploaded.</div>
+
+<div id="empty">Nothing here yet — add a note below, or tell Lily "remind me about…".</div>
+<div id="list"></div>
+
+<div class="row">
+  <input type="text" id="draft" placeholder="Add a note… (press Enter)">
+  <button class="btn primary" id="add">Add</button>
+</div>
+<button id="clearAll">Clear all notes</button>
+<div id="status"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let notes = [];
+  let busy = false;
+
+  function render() {
+    const list = $('list');
+    list.innerHTML = '';
+    notes.forEach((n, i) => {
+      const row = document.createElement('div');
+      row.className = 'note';
+      const span = document.createElement('span');
+      span.textContent = n;
+      const btn = document.createElement('button');
+      btn.textContent = '×';
+      btn.title = 'Remove this note';
+      btn.addEventListener('click', () => { notes = notes.filter((_, j) => j !== i); save(); });
+      row.appendChild(span);
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+    $('empty').style.display = notes.length ? 'none' : 'block';
+  }
+
+  async function save() {
+    if (busy) return;
+    busy = true;
+    $('status').textContent = 'Saving…';
+    render();
+    const r = await window.clipboardSave({ notes });
+    busy = false;
+    $('status').textContent = (r && r.ok) ? 'Saved.' : ((r && r.error) || 'Could not save.');
+  }
+
+  function addNote() {
+    const t = $('draft').value.trim();
+    if (!t) return;
+    notes = [t].concat(notes).slice(0, 100);
+    $('draft').value = '';
+    save();
+  }
+
+  $('add').addEventListener('click', addNote);
+  $('draft').addEventListener('keydown', (e) => { if (e.key === 'Enter') addNote(); });
+  $('clearAll').addEventListener('click', () => {
+    if (notes.length && confirm('Clear all clipboard notes?')) { notes = []; save(); }
+  });
+
+  (async () => {
+    const r = await window.clipboardLoad();
+    notes = (r && Array.isArray(r.notes)) ? r.notes : [];
+    render();
+  })();
+</script>
+</body>
+</html>

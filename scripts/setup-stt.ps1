@@ -1,0 +1,137 @@
+# ============================================================================
+#  setup-stt.ps1 - local speech-to-text (faster-whisper + base.en model)
+# ============================================================================
+#  1) Creates tts-env (Python 3.12 preferred, 3.11 fallback) from
+#     requirements\stt-whisper.txt if the packages are not already importable.
+#  2) Downloads the faster-whisper base.en model files (~141 MB total) from
+#     Hugging Face into assets\whisper\base.en (gitignored; GitHub rejects the
+#     138 MB model.bin, so it is downloaded here instead of committed).
+#  Safe to re-run: installed packages and verified model files are kept.
+#    powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\setup-stt.ps1"
+# ============================================================================
+param([switch]$Force)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$venvDir = Join-Path $root 'tts-env'
+$py = Join-Path $venvDir 'Scripts\python.exe'
+$req = Join-Path $root 'requirements\stt-whisper.txt'
+$whisperRoot = Join-Path $root 'assets\whisper'
+$whisperDir = Join-Path $whisperRoot 'base.en'
+
+function Test-SttReady {
+  param([string]$exe)
+  if (-not (Test-Path -LiteralPath $exe)) { return $false }
+  & $exe -c "import faster_whisper, ctranslate2, soundfile, av" *> $null
+  return ($LASTEXITCODE -eq 0)
+}
+
+function Test-ModelReady {
+  $needed = @(
+    @{ Name = 'model.bin'; Min = 100MB },
+    @{ Name = 'config.json'; Min = 1000 },
+    @{ Name = 'tokenizer.json'; Min = 100000 },
+    @{ Name = 'vocabulary.txt'; Min = 100000 }
+  )
+  foreach ($n in $needed) {
+    $f = Join-Path $whisperDir $n.Name
+    if (-not (Test-Path -LiteralPath $f)) { return $false }
+    $len = (Get-Item -LiteralPath $f).Length
+    if ($len -lt $n.Min) { return $false }
+  }
+  return $true
+}
+
+# --- 1) Python environment ---------------------------------------------------
+if ((Test-Path -LiteralPath $py) -and -not (Test-SttReady $py)) {
+  # Existing venv is missing packages - try installing into it first.
+  Write-Host '[..] Installing speech-to-text packages into tts-env (needs internet once)...'
+  & $py -m pip install --upgrade pip *> $null
+  & $py -m pip install -r $req
+} elseif (-not (Test-SttReady $py)) {
+  $foundExe = $null
+  $foundArgs = @()
+  if (Get-Command py -ErrorAction SilentlyContinue) {
+    foreach ($ver in @('3.12', '3.11')) {
+      & py "-$ver" --version *> $null
+      if ($LASTEXITCODE -eq 0) { $foundExe = 'py'; $foundArgs = @("-$ver"); break }
+    }
+  }
+  if (-not $foundExe -and (Get-Command python -ErrorAction SilentlyContinue)) {
+    & python --version *> $null
+    if ($LASTEXITCODE -eq 0) { $foundExe = 'python'; $foundArgs = @() }
+  }
+  if (-not $foundExe) {
+    Write-Host '[!!] Python 3.12 (or 3.11) was not found.' -ForegroundColor Yellow
+    Write-Host '     Install Python from https://www.python.org (tick "Add python.exe to PATH"),' -ForegroundColor Yellow
+    Write-Host '     then run setup-lily.bat again. (Text chat still works without speech-to-text.)' -ForegroundColor Yellow
+    exit 1
+  }
+  Write-Host "[..] Creating the speech-to-text Python environment at tts-env (using $foundExe $($foundArgs -join ' '))..."
+  $pyArgs = @($foundArgs) + @('-m', 'venv', $venvDir)
+  & $foundExe @pyArgs
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $py)) {
+    Write-Host '[!!] Could not create tts-env.' -ForegroundColor Yellow
+    exit 1
+  }
+  Write-Host '[..] Installing speech-to-text packages into tts-env (needs internet once)...'
+  & $py -m pip install --upgrade pip *> $null
+  & $py -m pip install -r $req
+}
+if (-not (Test-SttReady $py)) {
+  Write-Host '[!!] Speech-to-text package install did not finish.' -ForegroundColor Yellow
+  Write-Host '     If the messages mention Python version or missing packages, install Python 3.12' -ForegroundColor Yellow
+  Write-Host '     (winget install --id Python.Python.3.12 -e) and run setup-lily.bat again.' -ForegroundColor Yellow
+  Write-Host '     Check your internet connection too. Text chat still works without this step.' -ForegroundColor Yellow
+  exit 1
+}
+Write-Host '[ok] Speech-to-text Python packages ready.' -ForegroundColor Green
+
+# --- 2) Whisper base.en model files ------------------------------------------
+$existingSnapshot = $false
+$snapRoot = Join-Path $whisperRoot 'models--Systran--faster-whisper-base.en\snapshots'
+if (Test-Path -LiteralPath $snapRoot) {
+  foreach ($d in (Get-ChildItem -LiteralPath $snapRoot -Directory -ErrorAction SilentlyContinue)) {
+    if (Test-Path -LiteralPath (Join-Path $d.FullName 'model.bin')) { $existingSnapshot = $true; break }
+  }
+}
+if (-not $Force -and ((Test-ModelReady) -or $existingSnapshot)) {
+  Write-Host '[ok] Whisper speech model already present in assets\whisper.' -ForegroundColor Green
+  exit 0
+}
+
+[void][System.IO.Directory]::CreateDirectory($whisperDir)
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = 'SilentlyContinue'
+$baseUrl = 'https://huggingface.co/Systran/faster-whisper-base.en/resolve/main/'
+$files = @(
+  @{ Name = 'model.bin'; Min = 100MB },
+  @{ Name = 'config.json'; Min = 1000 },
+  @{ Name = 'tokenizer.json'; Min = 100000 },
+  @{ Name = 'vocabulary.txt'; Min = 100000 }
+)
+foreach ($f in $files) {
+  $dest = Join-Path $whisperDir $f.Name
+  if (-not $Force -and (Test-Path -LiteralPath $dest) -and ((Get-Item -LiteralPath $dest).Length -ge $f.Min)) { continue }
+  $tmp = "$dest.part"
+  $url = $baseUrl + $f.Name + '?download=true'
+  Write-Host "[..] Downloading Whisper model file $($f.Name) ..."
+  try {
+    Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+  } catch {
+    Write-Host "[!!] Download failed for $($f.Name): $($_.Exception.Message)" -ForegroundColor Yellow
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    exit 1
+  }
+  if (-not (Test-Path -LiteralPath $tmp) -or ((Get-Item -LiteralPath $tmp).Length -lt $f.Min)) {
+    Write-Host "[!!] Downloaded $($f.Name) looks incomplete." -ForegroundColor Yellow
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    exit 1
+  }
+  Move-Item -LiteralPath $tmp -Destination $dest -Force
+}
+if (-not (Test-ModelReady)) {
+  Write-Host '[!!] Whisper model files are incomplete.' -ForegroundColor Yellow
+  exit 1
+}
+Write-Host '[ok] Whisper speech model downloaded to assets\whisper\base.en.' -ForegroundColor Green
+exit 0

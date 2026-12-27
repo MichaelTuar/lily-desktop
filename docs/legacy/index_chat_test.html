@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Lily Chat Prototype</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        #chat-log { border: 1px solid #ccc; height: 300px; overflow-y: scroll; padding: 10px; margin-bottom: 10px; background-color: #f9f9f9; }
+        #chat-input-container { display: flex; }
+        #chat-input { flex-grow: 1; padding: 10px; border: 1px solid #ccc; }
+        #send-button { padding: 10px 20px; cursor: pointer; }
+        .message { margin-bottom: 10px; padding: 5px; border-radius: 3px; }
+        .user { background-color: #dcf8c6; text-align: right; }
+        .ai { background-color: #e6e6e6; text-align: left; }
+    </style>
+</head>
+<body>
+
+    <h1>Lily Chat Prototype (Backend Test)</h1>
+    <p>This test validates the connection between the Renderer UI and the Ollama Backend Proxy.</p>
+
+    <div id="chat-log"></div>
+
+    <div id="chat-input-container">
+        <input type="text" id="chat-input" placeholder="Ask Lily anything...">
+        <button id="send-button">Send</button>
+    </div>
+
+    <script>
+        // ====================================================
+        // MOCK ENVIRONMENT & HANDLER (Pulled from pet.js logic)
+        // ====================================================
+
+        // Mock functions required by handleChatRequest
+        function log(message) {
+            const logElement = document.getElementById('chat-log');
+            const p = document.createElement('p');
+            p.innerHTML = `[LOG] ${message}`;
+            logElement.appendChild(p);
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+        function notifyReady(data) {
+             log('Avatar State Change: ' + JSON.stringify(data));
+        }
+
+        function notifyFailed(message) {
+             log('ERROR: ' + message);
+        }
+
+        // Mock global objects required by handleChatRequest
+        const desktop = { onCommand: (cb) => { console.log("Desktop hook registered."); } };
+        const window = { lily: { 
+            setSpeaking: (value) => { log(`[MOCK] Avatar Speaking set to: ${value}`); }, 
+            setMood: (mood) => { log(`[MOCK] Avatar Mood set to: ${mood}`); },
+            // Add other required mock methods as necessary
+        } };
+
+        // Function to send a message to the chat backend and update the avatar state
+        async function handleChatRequest(message) {
+          if (!desktop) {
+            log('Desktop environment is not available.');
+            return;
+          }
+          
+          // 1. Notify the user/avatar that it's "speaking"
+          window.lily.setSpeaking(true);
+          log('Lily is thinking...');
+
+          try {
+            const response = await fetch('http://localhost:3001/api/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ message: message })
+            });
+
+            if (!response.ok) {
+              const errorData = await response.json();
+              log('Chat backend failed: ' + JSON.stringify(errorData));
+              notifyFailed('Chat API Error: ' + errorData.error || 'Unknown error.');
+              return;
+            }
+
+            const data = await response.json();
+            const reply = data.reply;
+            
+            // 2. Update the avatar state with the reply text
+            window.lily.setSpeaking(true); 
+            
+            log('----- AI Reply -----');
+            log('AI: ' + reply);
+            
+            // 3. Stop speaking after a delay
+            setTimeout(() => {
+              window.lily.setSpeaking(false);
+              log('Done.');
+            }, 4000); 
+
+          } catch (e) {
+            log('Failed to connect to chat backend: ' + e.message + '. Is the backend running?');
+            notifyFailed('Connection Error: Chat backend is likely not running on port 3001.');
+          }
+        }
+
+        // ====================================================
+        // UI EVENT LISTENERS
+        // ====================================================
+
+        document.getElementById('send-button').addEventListener('click', () => {
+            const input = document.getElementById('chat-input');
+            const message = input.value.trim();
+            if (message) {
+                log('You: ' + message);
+                handleChatRequest(message);
+                input.value = '';
+            }
+        });
+
+        document.getElementById('chat-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('send-button').click();
+            }
+        });
+    </script>
+</body>
+</html>

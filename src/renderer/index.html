@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'sha256-GIu1SEs0JOXeGuStYcUuS4W0RI9hAZMGnl3V+fmap14='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data: http://127.0.0.1:11434; media-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lily</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">{ "imports": { "three": "/assets/avatar/lib/three.module.js" } }</script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="msg">Loading Lily…</div>
+  </div>
+  <script type="module" src="/pet.js"></script>
+</body>
+</html>

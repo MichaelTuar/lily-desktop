@@ -1,0 +1,22 @@
+{
+  "name": "lily-desktop",
+  "productName": "Lily",
+  "version": "0.1.0",
+  "description": "Lily — an offline desktop companion. Your VRM avatar, standing on your desktop.",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/security-test.mjs",
+    "test:security": "node scripts/security-test.mjs",
+    "test:security:quick": "node scripts/security-test.mjs --quick"
+  },
+  "devDependencies": {
+    "electron": "45.8.0"
+  },
+  "dependencies": {
+    "axios": "^1.22.0",
+    "express": "^5.3.0",
+    "pdf-parse": "^1.1.1"
+  }
+}

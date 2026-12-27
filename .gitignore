@@ -1,0 +1,57 @@
+# ── runtime / personal data (NEVER push this) ──────────────────
+# memory, chat history, diary, settings, logs, giggles, streaks
+data/
+
+# ── heavy binaries & local models ──────────────────────────────
+node_modules/
+models/
+tts-env/
+tts-env-chatterbox/
+tts-env-qwen3/
+# Python bytecode from the backend workers (never publish)
+__pycache__/
+*.pyc
+# root-only vendor folder - scripts/vendor/ (MIT QR helper) stays publishable
+/vendor/
+working vrm model/
+testing models/
+
+# Large/generated model files are downloaded by setup-lily.bat instead of stored in git
+# (GitHub rejects files over 100 MB: Whisper model.bin is ~138 MB; luxtts is unused 541 MB)
+assets/whisper/
+assets/luxtts/
+
+# ── licensed / personal media ──────────────────────────────────
+# VRM avatars and voice clips are loaded from disk at runtime;
+# they are personal or licensed and should not be published.
+assets/avatars/*.vrm
+assets/avatars/*.glb
+voices/*.wav
+voices/*.mp3
+voices/*.ogg
+voices/*.flac
+
+# ── misc ───────────────────────────────────────────────────────
+*.log
+*.lnk
+Thumbs.db
+desktop.ini
+.env
+.env.*
+
+# keys / certificates (never push this)
+# WireGuard keys + the phone-door TLS certificate (private key + passphrase)
+# live in tunnel/ and stay on this PC only. See SECURITY-DECISIONS.md D19.
+tunnel/
+
+# keep folder structure for required dirs
+!assets/avatars/.gitkeep
+!voices/.gitkeep
+
+# starter pack: owner-made assets that DO ship (everything else stays private)
+!assets/avatars/Lily.vrm
+!assets/avatars/Noah.vrm
+!assets/avatars/MochiPet.vrm
+!assets/avatars/LumiPet.vrm
+!voices/Noah.wav
+!voices/lily cozy gentle and encouraging.wav

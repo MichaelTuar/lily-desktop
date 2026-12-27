@@ -1,0 +1,194 @@
+<!doctype html>
+<!-- The desktop's Prompt box — same controls, same file, same words as the
+     phone's Settings → Prompt. Plain HTML/JS on purpose: no framework, no
+     build step, the zero-dependency grain of the whole project. It talks to
+     main.js over the tiny preload bridge (personaLoad/personaSave), which
+     reads/writes data/persona.json directly — no backend required. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Their personality</title>
+<style>
+  body { background: #14161c; color: #e6edf7; font-family: 'Segoe UI', system-ui, sans-serif; padding: 18px; margin: 0; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  .sub { font-size: 11px; color: #9fb0cc; margin-bottom: 12px; line-height: 1.5; }
+  textarea { width: 100%; height: 170px; background: #0d0f14; color: #e6edf7; border: 1px solid #2d3748;
+             border-radius: 10px; padding: 10px; font-size: 13px; resize: vertical; box-sizing: border-box;
+             font-family: inherit; }
+  textarea:focus { outline: none; border-color: #4a5568; }
+  .row { display: flex; gap: 8px; margin: 10px 0; align-items: center; }
+  button { background: #2a2f3a; color: #e6edf7; border: none; border-radius: 16px; padding: 7px 14px;
+           font-size: 12px; cursor: pointer; font-family: inherit; }
+  button:hover { background: #3a4150; }
+  button.primary { background: #3a5a8c; }
+  button.primary:hover { background: #46699e; }
+  .label { font-size: 12px; color: #9fb0cc; margin: 12px 0 5px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { padding: 6px 12px; border-radius: 16px; background: #2a2f3a; font-size: 12px; cursor: pointer;
+          border: 1px solid transparent; user-select: none; }
+  .chip.sel { background: #3a5a8c; }
+  input[type=range] { width: 100%; accent-color: #3a5a8c; }
+  .ends { display: flex; justify-content: space-between; font-size: 11px; color: #9fb0cc; }
+  #status { font-size: 11px; color: #9fb0cc; min-height: 16px; }
+  .hint { font-size: 11px; color: #8494b0; line-height: 1.5; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>Their personality</h1>
+<div class="sub">One file on this PC (data/persona.json) — the phone and both desktop paths read the same
+one, so they are this person everywhere. Leave it empty and their built-in voice answers. Never logged, never uploaded.</div>
+
+<textarea id="prompt" placeholder="Who are they? Write their personality here…"></textarea>
+<div class="row">
+  <button id="loadExample">Load example</button>
+  <button id="save" class="primary">Save</button>
+  <span id="status"></span>
+</div>
+
+<div class="label">Imagination</div>
+<input type="range" id="temp" min="0.2" max="1.4" step="0.2" value="0.8">
+<div class="ends"><span>Steady</span><span>Dreamy</span></div>
+<div class="hint" id="tempHint"></div>
+
+<div class="label">Memory span</div>
+<div class="chips" id="ctxChips">
+  <div class="chip" data-ctx="2048">Quick</div>
+  <div class="chip" data-ctx="4096">Normal</div>
+  <div class="chip" data-ctx="8192">Long</div>
+</div>
+<div class="hint">How much conversation they can hold in mind at once. Long remembers more; it also uses more memory on the PC.</div>
+
+<div class="label">Style presets</div>
+<div class="chips" id="presets">
+  <div class="chip" data-temp="0.2" data-label="Direct">Direct</div>
+  <div class="chip" data-temp="0.4" data-label="Focused &amp; calm">Focused &amp; calm</div>
+  <div class="chip" data-temp="0.8" data-label="Cozy &amp; grounded">Cozy &amp; grounded</div>
+  <div class="chip" data-temp="1" data-label="Playful">Playful</div>
+  <div class="chip" data-temp="1.2" data-label="Dreaming aloud">Dreaming aloud</div>
+  <div class="chip" id="vibe0">☆ Vibe 1</div>
+  <div class="chip" id="vibe1">☆ Vibe 2</div>
+</div>
+<div class="hint">Tap a preset or vibe to feel it — only one stays lit at a time. Tap an empty Vibe slot to save your current setting there; tap a saved one to return; right-click overwrites. Dragging the slider = your own mix (nothing lit). Their words stay yours; presets only change how freely they wander.</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  // Same words as the phone's Prompt box — one vocabulary, both devices.
+  const TEMP_HINT = "What this slider changes is how freely they word things. Steady: ask the same question twice and they answer the same calm, precise way every time — reliable for studying and facts. Dreamy: they take more risks — unexpected words, metaphors, playful tangents — more colorful, less consistent, and they might wander a bit off-topic. Not sure? Cozy & Grounded is the tested sweet spot.";
+  let state = { prompt: '', temperature: 0.78, numCtx: 4096 };
+  let exampleText = '';
+  // Radio group: which chip is lit — preset label | 'v0' | 'v1' | '' (custom mix).
+  // One lit at a time; dragging the slider clears the light ("my own mix").
+  let activeChip = '';
+
+  function render() {
+    $('prompt').value = state.prompt;
+    $('temp').value = state.temperature;
+    $('tempHint').textContent = TEMP_HINT;
+    document.querySelectorAll('#ctxChips .chip').forEach((c) =>
+      c.classList.toggle('sel', Number(c.dataset.ctx) === state.numCtx));
+    document.querySelectorAll('#presets .chip[data-temp]').forEach((c) =>
+      c.classList.toggle('sel', activeChip === c.dataset.label));
+    ['vibe0', 'vibe1'].forEach((id, n) =>
+      document.getElementById(id).classList.toggle('sel', activeChip === 'v' + n));
+  }
+
+  $('temp').addEventListener('input', () => { state.temperature = Number($('temp').value); activeChip = ''; render(); });
+  document.querySelectorAll('#ctxChips .chip').forEach((c) =>
+    c.addEventListener('click', () => { state.numCtx = Number(c.dataset.ctx); render(); }));
+  document.querySelectorAll('#presets .chip[data-temp]').forEach((c) =>
+    c.addEventListener('click', () => { state.temperature = Number(c.dataset.temp); activeChip = c.dataset.label; render(); }));
+
+  // User vibe slots (localStorage): tap = apply if saved, else save current;
+  // right-click = overwrite. Same semantics as the phone's ☆/★ chips.
+  const vibeKey = (n) => 'lily.vibe' + n;
+  function renderVibes() {
+    [0, 1].forEach((n) => {
+      const saved = localStorage.getItem(vibeKey(n));
+      document.getElementById('vibe' + n).textContent = (saved ? '★ ' : '☆ ') + 'Vibe ' + (n + 1);
+    });
+  }
+  function saveVibe(n) {
+    // A vibe is the WHOLE combo: imagination + memory span (the lit style rides
+    // inside the imagination number — same words as the phone, same semantics).
+    localStorage.setItem(vibeKey(n), JSON.stringify({ t: state.temperature, c: state.numCtx }));
+    activeChip = 'v' + n;
+    renderVibes();
+    render();
+    $('status').textContent = 'Vibe ' + (n + 1) + ' saved.';
+  }
+  ['vibe0', 'vibe1'].forEach((id) => {
+    const n = Number(id.slice(4));
+    const el = document.getElementById(id);
+    el.addEventListener('click', () => {
+      const saved = localStorage.getItem(vibeKey(n));
+      if (saved) {
+        let t = state.temperature;
+        let c = state.numCtx;
+        try {
+          const o = JSON.parse(saved);
+          if (typeof o.t === 'number') t = o.t;
+          if (typeof o.c === 'number') c = o.c;
+        } catch (e) { t = Number(saved); } // legacy plain-number slot
+        state.temperature = t;
+        state.numCtx = c;
+        activeChip = 'v' + n;
+        render();
+      } else saveVibe(n);
+    });
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); saveVibe(n); });
+  });
+  renderVibes();
+
+  // Derive the initial light from the loaded value (presets first, then vibes).
+  function readVibe(n) {
+    const raw = localStorage.getItem(vibeKey(n));
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch (e) { return { t: Number(raw) }; }
+  }
+  function deriveActiveChip(t) {
+    const near = (v) => Math.abs(t - v) <= 0.021;
+    if (near(0.2)) return 'Direct';
+    if (near(0.4)) return 'Focused & calm';
+    if (near(0.8)) return 'Cozy & grounded';
+    if (near(1.0)) return 'Playful';
+    if (near(1.2)) return 'Dreaming aloud';
+    const s0 = readVibe(0);
+    const s1 = readVibe(1);
+    if (s0 && near(s0.t)) return 'v0';
+    if (s1 && near(s1.t)) return 'v1';
+    return '';
+  }
+
+  $('loadExample').addEventListener('click', () => {
+    if (!exampleText) return;
+    state.prompt = exampleText;
+    $('prompt').value = state.prompt;
+    $('status').textContent = 'Example loaded — edit it, then Save.';
+  });
+
+  $('save').addEventListener('click', async () => {
+    $('status').textContent = 'Saving…';
+    const r = await window.personaSave({
+      prompt: $('prompt').value,
+      temperature: state.temperature,
+      numCtx: state.numCtx,
+    });
+    $('status').textContent = (r && r.ok) ? 'Saved — this is who they are now.' : ((r && r.error) || 'Could not save.');
+  });
+
+  (async () => {
+    const p = await window.personaLoad();
+    if (p) {
+      state = {
+        prompt: p.prompt || '',
+        temperature: (p.temperature === null || p.temperature === undefined) ? 0.78 : p.temperature,
+        numCtx: (p.numCtx === null || p.numCtx === undefined) ? 4096 : p.numCtx,
+      };
+      exampleText = p.example || '';
+    }
+    activeChip = deriveActiveChip(state.temperature);
+    render();
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+#c {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+body.dragging #c {
+  cursor: grabbing;
+}
+
+body.orbit-hand #c {
+  cursor: grab;
+}
+
+body.orbit-dragging #c {
+  cursor: grabbing;
+}
+
+#msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+  color: #ffffff;
+  font: 600 15px/1.4 "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75), 0 0 12px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+
+#msg.gone {
+  opacity: 0;
+}

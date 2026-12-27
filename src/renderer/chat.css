@@ -1,0 +1,631 @@
+/* Floating Lily chat window. The window itself is transparent; #chat paints
+   the rounded panel and fills the whole window so it resizes with it. */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+  color: #e8ecf5;
+}
+
+#chat {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 8px 10px 10px;
+  background: rgba(12, 16, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  color: #e8ecf5;
+  font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
+  /* #chat-settings is positioned relative to the panel */
+}
+
+/* Native Electron drag region: drags the whole chat window around the desktop. */
+#chat-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1px 2px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-app-region: drag;
+  user-select: none;
+  cursor: move;
+}
+
+#chat-title {
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  padding-left: 2px;
+  white-space: nowrap;
+}
+
+#chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+
+#chat-header-actions select {
+  -webkit-app-region: no-drag;
+  min-width: 0;
+  max-width: 100px;
+}
+
+#chat-settings-toggle {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  font: 14px/1 "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+#chat-settings-toggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#chat-settings-toggle.open {
+  background: rgba(120, 170, 255, 0.35);
+  border-color: rgba(120, 170, 255, 0.7);
+}
+
+#chat-header select {
+  -webkit-app-region: no-drag;
+  max-width: 140px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 2px 4px;
+  font: 12px "Segoe UI", system-ui, sans-serif;
+}
+
+#chat-header select option,
+#chat-voice-row select option {
+  background: #121724;
+  color: #e8ecf5;
+}
+
+/* Voice picker row */
+#chat-voice-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+#chat-voice-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 2px 4px;
+  font: 12px "Segoe UI", system-ui, sans-serif;
+}
+
+#chat-voice-row button {
+  flex: 0 0 auto;
+  min-width: 25px;
+  height: 24px;
+  padding: 0 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  font: 12px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#chat-voice-row button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#chat-voice-row button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#speak-toggle {
+  min-width: 36px;
+}
+
+#speak-toggle.off {
+  color: #ffb4b4;
+  border-color: rgba(255, 150, 150, 0.35);
+}
+
+/* ---- Focus Mode study bar (only visible while Focus Mode is on) ---- */
+#study-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+#study-bar.hidden {
+  display: none;
+}
+
+#study-phase {
+  flex: 0 0 auto;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #cdd6ea;
+  white-space: nowrap;
+}
+
+#study-phase.focus { background: rgba(120, 170, 255, 0.28); color: #a8c7fa; }
+#study-phase.break { background: rgba(158, 206, 106, 0.22); color: #b9e08d; }
+#study-phase.paused { background: rgba(224, 179, 68, 0.20); color: #e8c56a; }
+
+#study-time {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  font-size: 14px;
+  min-width: 42px;
+  text-align: center;
+}
+
+#study-bar button {
+  flex: 0 0 auto;
+  min-width: 26px;
+  height: 23px;
+  padding: 0 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  font: 11.5px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#study-bar button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#study-toggle {
+  min-width: 50px;
+}
+
+#study-note {
+  flex: 1 1 60px;
+  min-width: 50px;
+  height: 23px;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font: 11.5px "Segoe UI", system-ui, sans-serif;
+}
+
+#study-note::placeholder {
+  color: rgba(232, 236, 245, 0.45);
+}
+
+/* ---------------------------------------------------------------------------
+   Mic settings popover (opened by the gear button in the header)
+   --------------------------------------------------------------------------- */
+#chat-settings {
+  position: absolute;
+  top: 34px;
+  left: 10px;
+  right: 10px;
+  z-index: 20;
+  max-height: calc(100% - 46px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 8px 9px;
+  background: rgba(16, 21, 36, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  font: 11px/1.35 "Segoe UI", system-ui, sans-serif;
+}
+
+#chat-settings.hidden {
+  display: none;
+}
+
+#chat-settings .settings-title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #a9b8d6;
+}
+
+#chat-settings .setting-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 4px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+#chat-settings .setting-option:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+#chat-settings .setting-option input {
+  margin: 2px 0 0;
+  flex: 0 0 auto;
+  accent-color: #7aa8ff;
+}
+
+#chat-settings select {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 2px 4px;
+  font: 12px "Segoe UI", system-ui, sans-serif;
+}
+
+#chat-settings select option {
+  background: #121724;
+  color: #e8ecf5;
+}
+
+#chat-settings .settings-note {
+  margin: 2px 4px 0;
+  font-size: 11px;
+  color: #a9b8d6;
+}
+
+#chat-settings .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 4px 5px 22px;
+}
+
+#chat-settings .setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+#chat-settings .setting-text b {
+  font-weight: 600;
+  color: #eef2fb;
+}
+
+#chat-settings .setting-text small {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #aab6cc;
+}
+
+#chat-settings .setting-send-now {
+  margin-top: 5px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0 0 5px 5px;
+}
+
+#mic-key-set {
+  flex: 0 0 auto;
+  min-width: 58px;
+  max-width: 110px;
+  padding: 3px 7px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  font: 11px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#mic-key-set:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#mic-key-set.capturing {
+  background: rgba(120, 170, 255, 0.35);
+  border-color: rgba(120, 170, 255, 0.8);
+}
+
+#mic-status-line {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #a9b8d6;
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+/* Mic button in the input row */
+#chat-mic {
+  flex: 0 0 auto;
+  min-width: 34px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 4px 7px;
+  font: 13px/1.2 "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+#chat-mic:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#chat-mic.listening {
+  background: rgba(255, 90, 90, 0.38);
+  border-color: rgba(255, 120, 120, 0.85);
+  box-shadow: 0 0 0 2px rgba(255, 90, 90, 0.18);
+}
+
+#chat-mic.live {
+  background: rgba(90, 210, 140, 0.28);
+  border-color: rgba(110, 230, 160, 0.75);
+}
+
+#chat-mic.live.listening {
+  background: rgba(255, 90, 90, 0.38);
+  border-color: rgba(255, 120, 120, 0.85);
+}
+
+#chat-mic.paused {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+#chat-mic.busy {
+  border-color: rgba(255, 200, 110, 0.8);
+}
+
+#chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 6px 0;
+  padding-right: 2px;
+}
+
+#chat-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+#chat-messages::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+#chat-messages .msg {
+  margin: 4px 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  user-select: text;
+}
+
+#chat-messages .msg.user {
+  background: rgba(120, 170, 255, 0.22);
+}
+
+#chat-messages .msg.pending {
+  opacity: 0.65;
+  font-style: italic;
+}
+
+#chat-status {
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(255, 150, 150, 0.12);
+  border: 1px solid rgba(255, 150, 150, 0.25);
+  color: #ffd0d0;
+  font: 11px/1.3 "Segoe UI", system-ui, sans-serif;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+#chat-status.info {
+  background: rgba(150, 210, 170, 0.12);
+  border-color: rgba(150, 210, 170, 0.25);
+  color: #d0f0d8;
+}
+
+#chat-status.hidden {
+  display: none;
+}
+
+/* File attachments waiting to be sent (chips above the input row) */
+#chat-attachments {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+  max-height: 78px;
+  overflow-y: auto;
+}
+
+#chat-attachments.hidden {
+  display: none;
+}
+
+.attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 2px 2px 6px;
+  background: rgba(120, 170, 255, 0.2);
+  border: 1px solid rgba(120, 170, 255, 0.45);
+  border-radius: 10px;
+  font: 10.5px/1.3 "Segoe UI", system-ui, sans-serif;
+  color: #e4ecfb;
+}
+
+.attach-chip .attach-icon {
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+
+.attach-chip .attach-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 150px;
+}
+
+.attach-chip .attach-remove {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: #cfd8ea;
+  font: 12px/1 "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.attach-chip .attach-remove:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+#chat-attach {
+  flex: 0 0 auto;
+  min-width: 24px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  font: 15px/1.15 "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#chat-attach:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#chat-attach:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#chat-input-row {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+}
+
+/* Attachment tags inside a sent user message bubble */
+#chat-messages .msg-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+
+#chat-messages .msg-files span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  font-size: 10.5px;
+  color: #dbe6fb;
+}
+
+#chat-input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 5px 7px;
+  font: 13px "Segoe UI", system-ui, sans-serif;
+  outline: none;
+}
+
+#chat-input:focus {
+  border-color: rgba(120, 170, 255, 0.65);
+}
+
+#chat-input:disabled {
+  opacity: 0.7;
+}
+
+#chat-send {
+  background: rgba(120, 170, 255, 0.35);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font: 13px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#chat-send:hover:not(:disabled) {
+  background: rgba(120, 170, 255, 0.5);
+}
+
+#chat-send:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

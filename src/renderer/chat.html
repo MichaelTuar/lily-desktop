@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:3001 http://127.0.0.1:3001; media-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lily Chat</title>
+  <link rel="stylesheet" href="/chat.css">
+</head>
+<body>
+  <div id="chat">
+    <div id="chat-header" title="Drag to move this window anywhere on the desktop">
+      <span id="chat-title">Lily</span>
+      <div id="chat-header-actions">
+        <select id="chat-model" title="Model"></select>
+        <button id="chat-settings-toggle" type="button" title="Mic &amp; chat settings" aria-label="Mic and chat settings" aria-expanded="false">⚙</button>
+      </div>
+    </div>
+    <div id="chat-settings" class="hidden" role="dialog" aria-label="Mic settings">
+      <div class="settings-title">Microphone</div>
+      <label class="setting-option">
+        <input type="radio" name="mic-mode" value="button" />
+        <span class="setting-text">
+          <b>Mic button</b>
+          <small>Click the mic button, speak, click it again to stop.</small>
+        </span>
+      </label>
+      <label class="setting-option">
+        <input type="radio" name="mic-mode" value="open" />
+        <span class="setting-text">
+          <b>Open mic</b>
+          <small>Always listening while this chat window is visible - just speak.</small>
+        </span>
+      </label>
+      <label class="setting-option">
+        <input type="radio" name="mic-mode" value="ptt" />
+        <span class="setting-text">
+          <b>Push to talk</b>
+          <small>Hold the key below (or hold the mic button) to talk; release to stop.</small>
+        </span>
+      </label>
+      <div id="mic-key-row" class="setting-row">
+        <span class="setting-text"><b>Push-to-talk key</b></span>
+        <button id="mic-key-set" type="button" title="Click, then press the key you want to hold">V</button>
+      </div>
+      <label id="mic-send-now-row" class="setting-option setting-send-now">
+        <input type="checkbox" id="mic-send-now" />
+        <span class="setting-text">
+          <b>Send right away?</b>
+          <small>On: speech is sent to Lily as soon as it is transcribed, in every mic mode. Off: it goes into the text box so you can review and press Send.</small>
+        </span>
+      </label>
+      <div id="mic-status-line" class="settings-note"></div>
+      <div class="settings-title">Voice engine</div>
+      <label class="setting-option">
+        <select id="tts-engine-select" title="Which offline TTS engine Lily uses to speak replies"></select>
+      </label>
+      <div id="tts-engine-status" class="settings-note"></div>
+    </div>
+    <div id="chat-voice-row">
+      <select id="voice-select" title="Lily's voice (custom clips from the voices folder)"></select>
+      <button id="voice-preview" type="button" title="Hear this voice">▶</button>
+      <button id="voice-add" type="button" title="Add a custom voice clip (audio file)">+</button>
+      <button id="speak-toggle" type="button" title="Speak replies on or off">On</button>
+    </div>
+    <div id="study-bar" class="hidden" title="Focus Mode - study timer (toggle it by right-clicking Lily)">
+      <span id="study-phase">READY</span>
+      <span id="study-time">25:00</span>
+      <button id="study-toggle" type="button" title="Start, pause, or resume the timer">Start</button>
+      <button id="study-minus" type="button" title="5 minutes less (sets the focus length when idle)">−5</button>
+      <button id="study-plus" type="button" title="5 minutes more (extends the running phase)">+5</button>
+      <button id="study-reset" type="button" title="Reset the timer">↺</button>
+      <input id="study-note" type="text" placeholder="what are you working on?" maxlength="200" />
+    </div>
+    <div id="chat-messages"></div>
+    <div id="chat-status" class="hidden"></div>
+    <div id="chat-attachments" class="hidden" aria-label="Attached files"></div>
+    <div id="chat-input-row">
+      <button id="chat-attach" type="button" title="Attach a file for Lily to read (text, PDF, Word .docx, image…)" aria-label="Attach file">+</button>
+      <input id="chat-input" placeholder="Say something…" autocomplete="off" />
+      <button id="chat-mic" type="button" title="Talk to Lily (microphone)" aria-label="Microphone">🎤</button>
+      <button id="chat-send" type="button">Send</button>
+    </div>
+    <input id="chat-attach-input" type="file" multiple hidden
+           accept=".pdf,.doc,.docx,.docm,.odt,.rtf,.txt,.md,.markdown,.csv,.tsv,.json,.jsonl,.xml,.yaml,.yml,.html,.htm,.srt,.vtt,.log,.ini,.cfg,.toml,.tex,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.rb,.php,.sh,.bat,.cmd,.ps1,.sql,.css,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.avif,.ico,.svg,text/*,image/*" />
+  </div>
+  <script type="module" src="/chat.js"></script>
+</body>
+</html>

@@ -175,7 +175,13 @@ installed (open Ollama once from the Start menu so it is running). An NVIDIA GPU
 recommended for the GPU voice (Chatterbox Turbo); a CPU fallback voice works without one.
 If a required program is missing, `setup-lily.bat` prints the exact install command.
 
-### 1. Desktop first — double-click `setup-lily.bat`
+### 1. Desktop first — get the files and double-click `setup-lily.bat`
+**Get the files:** on the GitHub repo page, open **Releases** (right sidebar) and download
+**`lily-desktop-v1.0.0.zip`** — or use the green **Code** button → **Download ZIP**, or
+`git clone`. Extract it to a folder (for example `lily-desktop`); if you also want the
+phone app, keep the `lily-pocket` folder next to it (siblings in the same parent folder).
+Then double-click **`setup-lily.bat`** inside `lily-desktop`.
+
 This is the one step for the PC. It checks Node.js and Ollama, installs the Node
 dependencies (`npm install`), builds the `lily-g4b` persona model (the first time it
 downloads the base GGUF), creates your private phone pairing token, installs the CPU

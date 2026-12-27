@@ -71,6 +71,11 @@ A running record of what changed in Lily Desktop. Newest at the top.
   these in order → Phone mode → Why I built this → Credits & notes. Prose untouched
   (only "(see Quick start)" → "(see Install — do these in order)"); highlight wording is
   factual/self-assessed (OWASP self-review; 0 npm audit at publish time).
+- **Desktop GitHub Release v1.0.0 (owner request):** added a Releases entry for `lily-desktop`
+  with a source ZIP asset (`lily-desktop-v1.0.0.zip` — same 105 files as Code → Download ZIP,
+  top-level `lily-desktop/` folder) so visitors can download from Releases without hunting
+  for the Code button; README Install step 1 now explains both (Releases / Code → Download
+  ZIP / `git clone`).
 - **Project license chosen (owner):** added **`LICENSE`** — PolyForm Noncommercial License
   1.0.0 (`Required Notice: Copyright (c) 2026 the Lily Desktop authors`, canonical text
   from polyformproject.org). Source-available for personal, educational, research and

@@ -389,6 +389,11 @@ GGUF models are not included in this repo for copyright reasons — use the `oll
 command or Hugging Face to download your own models. See `.gitignore`. Development is
 AI-assisted and disclosed openly (see above).
 
+**Support Lily (optional):** Lily stays free for personal, educational and research use.
+If she's useful to you and you'd like to help with development costs and hardware testing,
+you can [buy me a coffee](https://buymeacoffee.com/michael.t) — completely optional,
+never required. 💙
+
 ---
 
 *Built in 15 days. Runs on a 2019 GPU. Lives on your desk, off everyone's servers.*

@@ -71,6 +71,10 @@ A running record of what changed in Lily Desktop. Newest at the top.
   these in order → Phone mode → Why I built this → Credits & notes. Prose untouched
   (only "(see Quick start)" → "(see Install — do these in order)"); highlight wording is
   factual/self-assessed (OWASP self-review; 0 npm audit at publish time).
+- **Optional tip jar (owner):** added `.github/FUNDING.yml` (`buy_me_a_coffee: michael.t`)
+  so GitHub shows the Sponsor button on the repo, plus one optional **"Support Lily"** line
+  at the bottom of README (Lily stays free for personal/educational/research use under
+  PolyForm Noncommercial; no tiers, rewards, or paywalled features).
 - **Desktop GitHub Release v1.0.0 (owner request):** added a Releases entry for `lily-desktop`
   with a source ZIP asset (`lily-desktop-v1.0.0.zip` — same 105 files as Code → Download ZIP,
   top-level `lily-desktop/` folder) so visitors can download from Releases without hunting

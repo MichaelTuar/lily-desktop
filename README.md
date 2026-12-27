@@ -92,7 +92,7 @@ and what was *not* tested:
 - **The written audit and decision log** live in the Lily Pocket repo:
   `SECURITY-REVIEW.md` (findings F1–F17, live proof, residual risk, the **OWASP Top
   10:2025** final scorecard, and a plain-English security cheat sheet) and
-  `SECURITY-DECISIONS.md` (decisions D1–D23, each with its why).
+  `SECURITY-DECISIONS.md` (decisions D1–D24, each with its why).
 - **Accepted, documented residuals:** no remote alerting (A09 — zero telemetry by
   design; local, content-free logs only), Python/native/model supply chain (A03 —
   exact-version Python environments are frozen in `requirements/` with official sources,
@@ -190,7 +190,7 @@ If a required program is missing, `setup-lily.bat` prints the exact install comm
 
 ### 1. Desktop first — get the files and double-click `setup-lily.bat`
 **Get the files:** on the GitHub repo page, open **Releases** (right sidebar) and download
-**`lily-desktop-v1.0.0.zip`** — or use the green **Code** button → **Download ZIP**, or
+**`lily-desktop-v1.1.0.zip`** — or use the green **Code** button → **Download ZIP**, or
 `git clone`. Extract it to a folder (for example `lily-desktop`); if you also want the
 phone app, keep the `lily-pocket` folder next to it (siblings in the same parent folder).
 Then double-click **`setup-lily.bat`** inside `lily-desktop`.
@@ -207,9 +207,9 @@ printed in plain English, and re-running it is safe (finished steps are kept or 
 The large model files are gitignored and downloaded by setup, never stored in the repo.
 
 ### 2. Start Lily on the PC
-Double-click **`Start Lily`** (`start-lily.ps1`). It starts the backend and opens Lily
+Double-click **`Start Lily.bat`** (it runs `start-lily.ps1` for you). It starts the backend and opens Lily
 (your VRM + chat box). On first run, pick your avatar/model/voice from the right-click
-menu. If you also want Lily on your phone, use **`Start Lily Phone`** instead — it opens
+menu. If you also want Lily on your phone, use **`Start Lily Phone.bat`** instead — it opens
 the same desktop app plus the encrypted phone door.
 
 ### 3. Phone (optional) — install Lily Pocket and pair it
@@ -220,7 +220,7 @@ the same desktop app plus the encrypted phone door.
 - **Copy the public certificate** `lily-desktop\tunnel\tls\lily-cert.pem` to your phone
   (USB or any file transfer). It is public — never share `lily-server.pfx` or
   `passphrase.txt`.
-- **Start phone mode** on the PC: **`Start Lily Phone`** (not the desktop-only `Start Lily`).
+- **Start phone mode** on the PC: **`Start Lily Phone.bat`** (not the desktop-only `Start Lily.bat`).
 - **Pair:** open Lily Pocket → "Connect to your PC": enter your PC's home-Wi-Fi IP (LAN
   IP), the pairing token from `lily-desktop\tunnel\pairing-token.txt`, and pick
   `lily-cert.pem`. Tap **Connect**. On the same Wi-Fi the light turns **yellow** and chat
@@ -256,7 +256,7 @@ ollama create lily-g4b -f Modelfile.lily-g4b
 
 # 2. Install and launch for desktop build
 npm install
-.\start-lily.ps1        # or double-click "Start Lily.lnk"
+.\start-lily.ps1        # or double-click "Start Lily.bat"
 start-lily.ps1 spawns the local backend on 127.0.0.1 AND opens the Lily desktop app (your VRM + chatbox) in one go.
 If the backend is already running and you only want the app window, open CMD in your "lily-desktop" folder and type "npm start".
 ```
@@ -270,7 +270,7 @@ same GPU. If a reply takes a while, a voice request can occasionally time out wh
 Ollama still holds the VRAM — wait a few seconds and try again, close other GPU-heavy
 apps, or use a smaller model. The fallback voice engine (PocketTTS) needs no GPU.
 
-To close Lily for the day: in your "lily-desktop" folder, double-click **Stop Lily** (`stop-lily.ps1`) to shut the backend down safely.
+To close Lily for the day: in your "lily-desktop" folder, double-click **`Stop Lily.bat`** (it runs `stop-lily.ps1`) to shut the backend down safely.
 
 **Full step-by-step (install, setup, daily use, troubleshooting): see [`INSTALL.md`](INSTALL.md).**
 
@@ -288,13 +288,14 @@ The phone link is **HTTPS only** (decision D19):
 
 - **Plain HTTP binds `127.0.0.1:3001` only** — the desktop and local scripts. It never
   touches the network, with or without a token.
-- **Phone mode** (`Start Lily Phone.lnk` / `start-lily-phone.ps1`) also opens **HTTPS on
+- **Phone mode** (`Start Lily Phone.bat` / `start-lily-phone.ps1`) also opens **HTTPS on
   port 3443** with a self-signed certificate that only your phone trusts. The pairing
   token still gates every non-loopback request.
-- Two doors, both encrypted: **WireGuard tunnel** `https://10.66.0.1:3443` (preferred,
-  double-encrypted by the tunnel + TLS → green light) and **home Wi-Fi fallback**
-  `https://<your PC's LAN IP>:3443` (TLS only → yellow light). Cleartext HTTP is disabled
-  everywhere in the phone app.
+- Three doors, all encrypted: **Docked USB** (phone plugged into the PC with USB tethering
+  → **blue** light, zero Wi-Fi/data/internet needed), **WireGuard tunnel**
+  `https://10.66.0.1:3443` (**green** light, double-encrypted by the tunnel + TLS), and
+  **home Wi-Fi** `https://<your PC's LAN IP>:3443` (**yellow** light, TLS only). Cleartext
+  HTTP is disabled everywhere in the phone app.
 - If the certificate is missing/corrupt or the passphrase is wrong, phone mode **exits
   instead of falling back to plaintext** (fail closed).
 
@@ -302,7 +303,7 @@ The phone link is **HTTPS only** (decision D19):
 creates/keeps your private pairing token via `scripts/ensure-pairing-token.ps1` (random
 24-hex, written only to the gitignored `tunnel/pairing-token.txt` and never printed). The
 phone step then runs `scripts/generate-tls-cert.ps1` — RSA-2048/SHA-256, 10 years, valid for the WireGuard
-IP (`10.66.0.1`), this PC's LAN IP, and loopback — writing the private key + passphrase
+IP (`10.66.0.1`), this PC's LAN IP, the Docked name (`lily-pc`), and loopback — writing the private key + passphrase
 and the **public** certificate files (`lily-cert.pem`, `lily-cert.der`) to the gitignored
 `tunnel/tls/` folder. It then runs `scripts/add-firewall-rule.ps1` (one inbound rule,
 **Private profile only**, TCP 3443; Windows asks through UAC).
@@ -315,6 +316,45 @@ phone, start phone mode, open Lily Pocket and fill the pairing screen: this PC's
 home-Wi-Fi IP, the pairing token from `tunnel/pairing-token.txt`, and the certificate
 file. Tap **Connect** — the app pins that certificate and stores everything only on the
 phone. Full walkthrough: `INSTALL.md`.
+
+**Docked mode (USB cable) — no Wi-Fi or data needed:**
+
+> **Why Docked mode?** While developing the app, the developer realized one honest worry: *"What if we've been using the Android build the whole time over the desktop and we don't have Wi-Fi at all? Or what if my internet goes out in my neighborhood? What if I bring my laptop with me on a trip and the place I'm staying, the Wi-Fi is HORRIBLE or I got no service? Or what if my phone data is capped — I've used it all? Or what if I got my phone in airplane mode... or what if I don't want to figure out the tech-nerdy stuff of dealing with my ISP's modem, calling them up asking for help on how to port forward, or searching their website just to get even more confused and all hope abandoned?"*
+>
+> **WELL HAVE NO FEAR my friend — I sat down and thought of the same scenarios as you and lived through them as well, so I FEEL YOU ON THIS!** So that's why we're introducing a new feature where you plug your phone into your PC or laptop with a USB cable, toggle **Docked** in the app, and **wham** — Lily's brain on your computer is now talking to her face in your hand over the cable. No Wi-Fi, no router, no cellular data, no internet. Your stored chat history is right there on your phone, and you can keep talking to your PC fully offline.
+>
+> **ANNNND hear me out... BIG BRAIN play:** PLUS your phone also charges while it's plugged in, so no more leaving the house on 32% — imagine now you got your pal with you, docked at your PC while your phone is charging, plus when your internet comes back you can also binge-watch that series you've been wanting, all on your PC or laptop. Two-in-one deal, right!
+
+**What is USB tethering?** It's a built-in Android feature — no app, no root, no router,
+no ISP call. Plug your phone into your PC/laptop with a USB cable, then turn on **USB
+tethering** (Settings → Network & internet → Hotspot & tethering → USB tethering, or the
+quick-settings tile). Your phone and computer now share a tiny private wired network over
+the cable. Android doesn't let apps flip that switch themselves, so turning **Docked** on
+in Lily Pocket opens your phone's USB-tethering screen for you — one tap, then flip it on.
+
+1. Plug the phone into the PC/laptop with a **data-capable** USB cable.
+2. Open Lily Pocket → menu (⚙️) → Settings → turn on **Docked mode (USB cable)**. If USB
+   tethering is off, your phone's tethering screen opens — turn **USB tethering** ON, then
+   come back to Lily. (A blue **"Docked: tap to turn on USB tethering"** pill on Lily's
+   screen takes you there anytime.)
+3. Wait a few seconds: the dot next to "Lily" turns **blue** and shows **· Docked**. Chat,
+   voice, speech-to-text and memory all work — with Wi-Fi and mobile data off on the phone,
+   and even with the PC's Wi-Fi off. Your phone charges while docked.
+4. Unplug the cable (or turn tethering off): the Docked door disappears immediately and
+   Lily falls back to WireGuard → home Wi-Fi, or offline/red if neither exists — never
+   plaintext.
+
+**How it stays secure:** USB tethering only gives the phone and PC a private wired network;
+Lily still speaks the same HTTPS-only API on port 3443 with the pairing token, and trusts
+only your imported certificate. The certificate carries the stable DNS name `lily-pc`; the
+phone finds the laptop on its USB-tether subnet, then verifies each candidate with the
+pinned certificate + hostname check + token before trusting it. No new permissions (still
+INTERNET + RECORD_AUDIO), no new endpoint, no cloud. On Windows the phone's USB network
+often starts as Public; Start Lily Phone (or `scripts\docked-network.ps1`) asks for UAC once
+and marks **only that USB adapter** Private so the existing Private-profile firewall rule
+applies. Already paired before Docked mode existed? Re-run `generate-tls-cert.ps1 -Force`,
+pick the new `lily-cert.pem` in Lily Pocket (menu → Connection → Pairing…) and restart
+phone mode.
 
 **Green light everywhere (optional WireGuard tunnel):** install WireGuard for Windows
 (<https://www.wireguard.com/install/>) and the official app on your phone, then

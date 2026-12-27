@@ -14,7 +14,7 @@
 #    Home Wi-Fi       : https://<this PC's LAN IP>:3443  (encrypted fallback)
 #
 #  How to run:
-#    double-click "Start Lily Phone.lnk" in this folder (does exactly that), or:
+#    double-click "Start Lily Phone.bat" in this folder (does exactly that), or:
 #    powershell -NoProfile -ExecutionPolicy Bypass -File "E:\Projects\lily-desktop\start-lily-phone.ps1"
 #
 #  Same quit order as always: Quit Lily -> Ctrl+C in the backend window and
@@ -141,6 +141,16 @@ Write-Host '=== Lily Desktop launcher (PHONE MODE) ===' -ForegroundColor Magenta
 Write-Host ''
 Show-PhoneLinkPreflight
 Write-Host ''
+
+# --- Docked (USB) mode preflight ----------------------------------------------
+# If a USB-tethered phone adapter is up and Windows marked its network Public,
+# the phone cannot reach HTTPS 3443 over the cable. docked-network.ps1 switches
+# ONLY that adapter to Private (one UAC prompt). No adapter -> no-op, no prompt.
+$dockedHelper = Join-Path $PSScriptRoot 'scripts\docked-network.ps1'
+if (Test-Path -LiteralPath $dockedHelper) {
+  try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $dockedHelper } catch { }
+  Write-Host ''
+}
 
 # --- 0. Ollama (warn only, never blocks) - same as the desktop launcher ------
 $ollamaUp = $false

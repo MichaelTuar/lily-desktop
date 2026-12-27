@@ -235,7 +235,7 @@ echo      token from tunnel\pairing-token.txt, and pick the public certificate f
 echo      tunnel\tls\lily-cert.pem (copy it to the phone first). Tap Connect.
 echo   4. If the LAN IP changes later, re-run generate-tls-cert.ps1 -Force and pick the
 echo      new certificate in Lily Pocket (menu -^> Connection -^> Pairing...).
-echo   5. Start phone mode with "Start Lily Phone.lnk" or start-lily-phone.ps1.
+echo   5. Start phone mode with "Start Lily Phone.bat" or start-lily-phone.ps1.
 echo      Light on the phone: green = WireGuard tunnel + HTTPS, yellow = home Wi-Fi + HTTPS.
 echo   6. Optional green-light tunnel (works on cellular too): run wireguard-setup.bat
 echo      and scan its QR codes with the WireGuard phone app (guide: WIREGUARD-SETUP.md
@@ -249,8 +249,8 @@ echo.
 echo ============================================================================
 echo  Setup finished.
 echo ============================================================================
-echo  Start Lily on the PC : double-click "Start Lily.lnk" (or run start-lily.ps1)
-echo  Start phone mode     : double-click "Start Lily Phone.lnk" (or start-lily-phone.ps1)
+echo  Start Lily on the PC : double-click "Start Lily.bat" (or run start-lily.ps1)
+echo  Start phone mode     : double-click "Start Lily Phone.bat" (or start-lily-phone.ps1)
 echo  WireGuard tunnel     : wireguard-setup.bat (QR codes + PC tunnel; guide in lily-pocket)
 echo  Read more            : README.md, INSTALL.md, docs\usage-guide.md
 echo  Security details     : lily-pocket\SECURITY-REVIEW.md + SECURITY-DECISIONS.md

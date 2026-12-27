@@ -1581,6 +1581,12 @@ async function main() {
       assert.ok(connectIdx > 0 && openIdx > connectIdx, 'openConnection must live inside connect()');
       assert.ok(/require\(\s*baseUrl\.startsWith\("https:\/\/"\)\s*\)/.test(api), 'connect() must refuse non-HTTPS URLs');
       assert.ok(/LilyPairing\.sslSocketFactory\(\)/.test(api), 'connect() must use the pairing certificate factory');
+      assert.ok(/const\s+val\s+USB_TLS_NAME\s*=\s*"lily-pc"/.test(kt), 'LilyConfig must define USB_TLS_NAME = "lily-pc" for Docked mode');
+      assert.ok(/getDefaultHostnameVerifier\(\)\.verify\(\s*LilyConfig\.USB_TLS_NAME/.test(api), 'Docked USB door must verify the certificate against lily-pc with Android\'s default verifier');
+      assert.ok(!/HostnameVerifier\s*\{\s*_\s*,\s*_\s*->\s*true\s*\}/.test(api), 'no trust-all HostnameVerifier may exist');
+      assert.ok(/ConnectionMode\.USB/.test(api), 'LilyApi must expose the Docked USB connection mode');
+      assert.ok(/usbDoor\s*:\s*Boolean\s*=\s*false/.test(api), 'connect() must model the Docked USB door explicitly');
+      assert.ok(fs.existsSync(path.join(srcRoot, 'java', 'dev', 'lily', 'companion', 'data', 'UsbDock.kt')), 'UsbDock.kt (CPU-side USB-tether discovery) is expected');
       const pairing = stripComments(fs.readFileSync(path.join(srcRoot, 'java', 'dev', 'lily', 'companion', 'data', 'LilyPairing.kt'), 'utf8'));
       assert.ok(/TrustManagerFactory/.test(pairing) && /setCertificateEntry/.test(pairing), 'pairing must build its trust manager from the imported certificate only');
       assert.ok(/cert\.verify\(cert\.publicKey\)/.test(pairing), 'imported cert must be checked self-signed');

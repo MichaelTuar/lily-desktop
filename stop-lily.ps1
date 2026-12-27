@@ -14,7 +14,7 @@
 #
 #  How to run:
 #    powershell -NoProfile -ExecutionPolicy Bypass -File "E:\Projects\lily-desktop\stop-lily.ps1"
-#    ...or double-click "Stop Lily.lnk" in this folder.
+#    ...or double-click "Stop Lily.bat" in this folder.
 #
 #  Safe to run repeatedly; does nothing when nothing is running. It only
 #  touches: electron processes from this project, the port-3001 listener,
@@ -80,4 +80,4 @@ try {
 # --- Final state ---------------------------------------------------------------
 $used = (nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>$null)
 if ($used) { Write-Host "[ok] GPU memory in use now: $used MiB." -ForegroundColor Green }
-Write-Host '=== All clear. Start again anytime with Start Lily.lnk ===' -ForegroundColor Cyan
+Write-Host '=== All clear. Start again anytime with Start Lily.bat ===' -ForegroundColor Cyan

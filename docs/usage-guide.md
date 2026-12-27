@@ -109,7 +109,7 @@ Open a NEW PowerShell window and type:
    npm start
 
 Other ways to launch Lily (pick one instead of "npm start"):
-- Double-click Lily.lnk in E:\Projects\lily-desktop
+- Double-click Start Lily.bat in your lily-desktop folder (or run npm start for just the app window)
 - Or type:  .\node_modules\electron\dist\electron.exe .
 
 Lily (the VRM avatar) appears on your desktop, and the floating "Lily Chat" window
@@ -297,7 +297,7 @@ HER MEMORY (and how she reacts to you):
 - Memory is organic: facts only come from things you actually tell her, and
   ones you stop mentioning fade away after about a month (bring them up
   again and they stick). She stores what matters and forgets the rest.
-- Clean slate button: double-click "Erase Lily's Memories.lnk" (or run
+- Clean slate button: double-click "Erase Lily's Memories.bat" (or run
   .\erase-lily-memories.ps1). It asks for a typed YES, stops Lily first,
   then deletes her memory files AND any log residue that could contain
   conversation fragments (data/memory.json, data/chat-history.jsonl,
@@ -350,7 +350,7 @@ TALKING TO LILY (MICROPHONE):
 
 QUICK SUMMARY (WHAT TO TYPE AFTER A REBOOT)
 -------------------------------------------
-ONE-COMMAND OPTION (easiest): double-click "Start Lily.lnk" in this folder,
+ONE-COMMAND OPTION (easiest): double-click "Start Lily.bat" in this folder,
 or run:  powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-lily.ps1"
 It checks Ollama, starts the backend in its own window, WAITS until the
 backend is healthy, cleans up any stray Lily workers, skips anything already
@@ -426,7 +426,7 @@ IF SOMETHING DOES NOT WORK
   little louder/closer, and hold the push-to-talk key for the whole sentence.
 - To stop everything: right-click Lily and choose "Quit Lily", then press Ctrl+C in
   the proxy window (and in the "ollama serve" window if you started it yourself).
-  OR simply run .\stop-lily.ps1 (or double-click "Stop Lily.lnk") - it closes the
+  OR simply run .\stop-lily.ps1 (or double-click "Stop Lily.bat") - it closes the
   app, the backend and its window, any leftover workers, and frees the Ollama
   models' VRAM immediately, all in the right order. Safe to run when nothing is
   running; it only touches Lily's own processes and port 3001.

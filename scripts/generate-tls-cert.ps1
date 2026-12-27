@@ -85,6 +85,10 @@ $sanParts = New-Object System.Collections.Generic.List[string]
 foreach ($ip in $uniqueIps) {
   if (Test-IPv4 $ip) { $sanParts.Add("IPAddress=$ip") }
 }
+# Stable name for Docked (USB) mode: the phone connects to the laptop's USB-tether
+# IP, but verifies the certificate against this DNS name (hostname verification
+# stays ON; no trust-all).
+$sanParts.Add('DNS=lily-pc')
 if (-not $NoLoopback) {
   $sanParts.Add('IPAddress=127.0.0.1')
   $sanParts.Add('DNS=localhost')

@@ -15,7 +15,8 @@
 #
 #  How to run it:
 #    powershell -NoProfile -ExecutionPolicy Bypass -File "E:\Projects\lily-desktop\start-lily.ps1"
-#    ...or double-click "Start Lily.lnk" in this folder (does exactly that).
+#    ...or double-click "Start Lily.bat" in this folder (runs this script for you; the
+#    local "Start Lily.lnk" shortcut does the same when present).
 #
 #  When you're done, quit in this order (details: docs/usage-guide.md):
 #    Quit Lily (right-click her) -> Ctrl+C in the backend window and WAIT

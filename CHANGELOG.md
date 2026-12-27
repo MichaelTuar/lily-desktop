@@ -2,6 +2,33 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
+## 2026-12-27 (afternoon) — Docked mode (USB cable) support + double-click `.bat` launchers · v1.1.0
+
+- **Docked mode (decision D24, SECURITY-REVIEW §8.17):** Lily Pocket can now talk to the PC
+  over just a USB cable (Android USB tethering), with no Wi-Fi, mobile data or internet —
+  blue **· Docked** light, phone charges while plugged in. Desktop-side changes:
+  - `scripts/generate-tls-cert.ps1` adds **`DNS=lily-pc`** to the certificate SANs (stable
+    name for the Docked door; `LilyConfig.USB_TLS_NAME` on the phone verifies the cert
+    against it with Android's default hostname verifier). Existing installs: re-run with
+    `-Force` and pick the new `lily-cert.pem` in Lily Pocket once.
+  - NEW `scripts/docked-network.ps1`: finds ONLY the active USB-tether (RNDIS/USB Ethernet)
+    adapter and, if Windows marked its network Public, asks for UAC once and switches that
+    one adapter to **Private** so the existing Private-profile TCP 3443 firewall rule
+    applies. `start-lily-phone.ps1` runs it at launch (no-op when no tethered phone).
+  - Security suite: pairing static check extended (`USB_TLS_NAME = "lily-pc"`, default
+    hostname verifier against `lily-pc`, no trust-all verifier, `usbDoor` flag,
+    `ConnectionMode.USB`, `UsbDock.kt` present) — still **78 checks**, 78 passed.
+- **Double-click `.bat` launchers (fresh-download UX fix):** the `.lnk` shortcuts are
+  gitignored (local only), so GitHub downloads had no clickable Start/Stop. Added
+  `Start Lily.bat`, `Start Lily Phone.bat`, `Stop Lily.bat`, `Erase Lily's Memories.bat`
+  (thin wrappers around the existing `.ps1` scripts, `%~dp0`, pause on error) and updated
+  README / INSTALL / usage-guide / launcher messages to reference the `.bat` files.
+- **README/INSTALL:** "Why Docked mode?" (owner's copy), "What is USB tethering?", how-to
+  steps, blue-light door list, cert SAN note, D1–D24, Desktop Release v1.1.0 zip.
+- **Verified:** `npm test` **78 passed, 0 failed, 0 skipped, 78 checks**; APK v0.3.0
+  (21,070,998 B) scanned clean; owner live-tested Docked over USB with phone Wi-Fi/data off
+  and PC Wi-Fi off. Desktop Release **v1.1.0** asset `lily-desktop-v1.1.0.zip`.
+
 ## 2026-12-27 (late night, 2) — Universal Lily Pocket APK + first-run pairing screen (F1 resolved): no token, certificate or PC IP compiled into the phone app
 
 - **Why:** owner wants a downloadable public APK on GitHub so end users just install it

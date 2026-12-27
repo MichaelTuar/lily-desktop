@@ -71,6 +71,12 @@ A running record of what changed in Lily Desktop. Newest at the top.
   these in order → Phone mode → Why I built this → Credits & notes. Prose untouched
   (only "(see Quick start)" → "(see Install — do these in order)"); highlight wording is
   factual/self-assessed (OWASP self-review; 0 npm audit at publish time).
+- **README "Make her yours" section (owner request):** added a customization/philosophy
+  block after Features in both READMEs (any VRM, any voice clip, animated photo/GIF
+  backgrounds exclusive to Lily Pocket, any Ollama model/persona, Free Spirit poses, and
+  the "Nothing locked, nothing rented" no-paywall/no-tiers statement in the owner's
+  voice). Desktop README notes the GIF background is a Lily Pocket (Android) exclusive;
+  the "Why desktop-first?" story phrase now says "on the phone" for that background.
 - **Optional tip jar (owner):** added `.github/FUNDING.yml` (`buy_me_a_coffee: michael.t`)
   so GitHub shows the Sponsor button on the repo, plus one optional **"Support Lily"** line
   at the bottom of README (Lily stays free for personal/educational/research use under

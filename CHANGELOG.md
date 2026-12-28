@@ -22,9 +22,9 @@ A running record of what changed in Lily Desktop. Newest at the top.
 - **Security suite (78 checks, count unchanged):** pairing check adds the `ncm` prefix
   assert + the AOSP tether-settings fallback assert — **78 passed, 0 failed, 0 skipped,
   78 checks**. Docs: both READMEs + INSTALL, pocket SECURITY-REVIEW §8.17,
-  SECURITY-DECISIONS D24, pocket CHANGELOG. Release: pocket **v0.3.2**
-  `LilyPocket-0.3.2.apk` (20,935,883 B, sha256 `cb3752805a1e4125…`); desktop v1.1.0 zip
-  asset refreshed with the updated repo files.
+  SECURITY-DECISIONS D24, pocket CHANGELOG. **No v0.3.2 GitHub release** (owner decision —
+  the generic fixes stay on `main` at versionCode 6; the public APK remains **v0.3.1**).
+  Desktop v1.1.0 zip asset refreshed with the updated repo files.
 
 ## 2026-12-27 (evening) — Lily Pocket v0.3.1: Docked UI truthfulness fix + airplane-mode Docked confirmed
 

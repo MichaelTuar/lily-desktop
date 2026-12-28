@@ -93,7 +93,8 @@ You now have a local AI with Lily's personality baked in. Nothing leaves your PC
 
 ## Starting & stopping her
 
-**To start:** double-click **`Start Lily.bat`** (or run `.\start-lily.ps1`).
+**To start:** double-click **`Start Lily.bat`** (or run
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\start-lily.ps1` in a terminal).
 It checks that Ollama is running, starts her backend, and opens the app.
 A backend window opens — **leave it open** while you're using Lily.
 
@@ -102,9 +103,22 @@ window and close it. (Or double-click **`Stop Lily.bat`** — it cleans everythi
 
 That's the whole daily routine. One double-click on, one double-click off.
 
-**Phone mode (optional):** the normal `Start Lily` launcher is desktop-only — plain HTTP
+| Double-click | What it does | Runs |
+|---|---|---|
+| `Start Lily.bat` | Desktop only: starts the backend (HTTP 127.0.0.1:3001) + opens the app | `start-lily.ps1` |
+| `Start Lily Phone.bat` | Phone mode: same backend + HTTPS phone door on 3443 + Docked USB helper + opens the app | `start-lily-phone.ps1` |
+| `Stop Lily.bat` | Closes the app, backend window, stray workers and frees VRAM | `stop-lily.ps1` |
+| `Erase Lily's Memories.bat` | Asks for a typed YES, stops Lily, then wipes memories / chat / diary / logs only | `erase-lily-memories.ps1` |
+
+The `.bat` files are the shipped launchers (each runs its `.ps1` script with
+`-ExecutionPolicy Bypass`). Local `.lnk` shortcuts (if present) are just conveniences on
+the author's machine — they are not in the download. In a terminal, run any script as
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\<script>.ps1`.
+
+**Phone mode (optional):** the normal `Start Lily.bat` launcher is desktop-only — plain HTTP
 on `127.0.0.1:3001`, nothing exposed to your network. To use Lily on your phone as well
-(Lily Pocket), start with **`Start Lily Phone.bat`** (or `start-lily-phone.ps1`) instead.
+(Lily Pocket), start with **`Start Lily Phone.bat`** (or
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\start-lily-phone.ps1`) instead.
 It opens the same backend plus an **HTTPS phone door on port 3443**, encrypted with a
 certificate only your phone trusts:
 
@@ -233,7 +247,9 @@ Everything she creates stays in the `data\` folder (never uploaded anywhere):
 | `data\study.json` | Your Focus Mode streak |
 | `data\settings.json` | Your saved preferences |
 
-**Want a fresh start?** Right-click → *Erase Lily's Memories* (or delete `data\memory.json`).
+**Want a fresh start?** Double-click **`Erase Lily's Memories.bat`** (or run
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\erase-lily-memories.ps1`; or just
+delete `data\memory.json`). It asks for a typed YES and stops Lily first.
 She'll meet you anew — no grudges, no baggage.
 
 ---

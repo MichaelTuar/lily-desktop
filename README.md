@@ -254,15 +254,25 @@ ollama pull hf.co/mradermacher/Huihui-gemma-4-E2B-it-abliterated-i1-GGUF:IQ4_XS
 # Then build Lily's persona model from the included Modelfile (system prompt + example dialogue on that base):
 ollama create lily-g4b -f Modelfile.lily-g4b
 
-# 2. Install and launch for desktop build
+# 2. Install dependencies for the desktop build
 npm install
-.\start-lily.ps1        # or double-click "Start Lily.bat"
-start-lily.ps1 spawns the local backend on 127.0.0.1 AND opens the Lily desktop app (your VRM + chatbox) in one go.
-If the backend is already running and you only want the app window, open CMD in your "lily-desktop" folder and type "npm start".
 ```
 
+Then double-click **`Start Lily.bat`** in your "lily-desktop" folder (it runs `start-lily.ps1` for you with the right PowerShell flags). It spawns the local backend on 127.0.0.1 AND opens the Lily desktop app (your VRM + chatbox) in one go. If the backend is already running and you only want the app window, open CMD in your "lily-desktop" folder and type `npm start`.
+
+Prefer the terminal? Run the scripts through PowerShell with the same flags the `.bat`
+files use: `powershell -NoProfile -ExecutionPolicy Bypass -File .\start-lily.ps1` (or
+`.\stop-lily.ps1`, `.\start-lily-phone.ps1`, `.\erase-lily-memories.ps1`).
+
+**Launchers in the folder:** double-click **`Start Lily.bat`** (desktop only) or
+**`Start Lily Phone.bat`** (desktop + phone mode) to start, **`Stop Lily.bat`** to shut
+everything down safely, and **`Erase Lily's Memories.bat`** for a clean slate. The `.bat`
+files are the shipped launchers; each is a thin wrapper around its `.ps1` script. (Local
+`.lnk` shortcuts are not part of the download — use the `.bat` files.)
+
 On first run: pick your VRM avatar and model from the right-click menu, drop a voice
-clip into `voices/`, and pick it from the voice menu. `.\stop-lily.ps1` ("Stop Lily")
+clip into `voices/`, and pick it from the voice menu. **`Stop Lily.bat`** (or
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\stop-lily.ps1`)
 tears everything down cleanly — or close everything manually, your choice.
 
 **Voice timing on a 6 GB GPU:** Ollama (the LLM) and Chatterbox (the voice) share the

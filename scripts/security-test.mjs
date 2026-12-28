@@ -1597,6 +1597,9 @@ async function main() {
       assert.ok(/LilyApi\.onUsbDoorCleared\(\)/.test(main) && /UsbDock\.isTetherUp\(\)/.test(main), 'MainActivity must drop the USB door when USB tethering disappears');
       assert.ok(/tetherUp/.test(main) && /plug in the USB cable to dock/.test(main), 'Docked waiting hint must follow the tether/cable state instead of claiming Docked');
       assert.ok(/LifecycleEventObserver/.test(main) && /resumeTick/.test(main), 'Docked/link state must refresh on app resume so reopening never shows a stale door');
+      const usbdock = stripComments(fs.readFileSync(path.join(srcRoot, 'java', 'dev', 'lily', 'companion', 'data', 'UsbDock.kt'), 'utf8'));
+      assert.ok(/name\.startsWith\("ncm"\)/.test(usbdock), 'UsbDock must recognise CDC-NCM tether interfaces (ncm0, e.g. BlackBerry KEYone / Android 8.x)');
+      assert.ok(/com\.android\.settings\.TetherSettings/.test(main), 'tether-settings deep link must keep an Android 8.x AOSP fallback');
       return `HTTPS :3443 tunnel constant only; token + PC IP + cert entered at runtime; ${kotlinFiles.length} Kotlin files clean; single pinned openConnection() helper`;
     });
   } else {

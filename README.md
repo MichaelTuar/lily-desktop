@@ -347,6 +347,13 @@ in Lily Pocket opens your phone's USB-tethering screen for you — one tap, then
    WireGuard → home Wi-Fi, or offline/red if neither exists — never plaintext. Docked mode
    stays on, so plugging back in + tethering on turns her blue again on her own.
 
+**Device note:** verified on a Samsung phone on Android 16 (including airplane mode). The
+BlackBerry KEYone (Android 8.1) was also tested: the app pairs and runs and now recognizes
+the KEYone's CDC-NCM tether interface (`ncm0`), and its amber waiting pill opens the
+tethering screen directly — but Docked over the KEYone needs a Windows CDC-NCM driver that
+the test Windows 10 PC did not have bound (Device Manager showed "CDC NCM" Code 28, no USB
+network adapter), so KEYone Docked is not yet verified end-to-end.
+
 **How it stays secure:** USB tethering only gives the phone and PC a private wired network;
 Lily still speaks the same HTTPS-only API on port 3443 with the pairing token, and trusts
 only your imported certificate. The certificate carries the stable DNS name `lily-pc`; the

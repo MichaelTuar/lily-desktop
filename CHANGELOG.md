@@ -2,6 +2,30 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
+## 2026-12-27 (night) — Lily Pocket v0.3.2: BlackBerry KEYone / Android 8.1 support pass (CDC-NCM `ncm0` + AOSP tether-settings fallback)
+
+- **Phone-only changes (lily-pocket v0.3.2 / versionCode 6; desktop app code unchanged):**
+  `UsbDock.kt` recognizes `ncm*` USB-tether interfaces (KEYone / Android 8.x CDC-NCM uses
+  `ncm0`, phone `192.168.42.129/24`, instead of `rndis0`); `openTetherSettings` adds the AOSP
+  `com.android.settings/.TetherSettings` activity fallback for Android 8.x where
+  `android.settings.TETHER_SETTINGS` resolves to nothing (verified on KEYone: the amber
+  waiting pill opens Tethering & Mobile Hotspot directly). On KEYone with tethering on the
+  app recognizes `ncm0`, scans `192.168.42.0/24`, finds no PC host, stays yellow over LAN
+  and never falsely claims Docked.
+- **KEYone test result:** v0.3.2 APK installed + paired over home Wi-Fi (yellow light,
+  pairing works); waiting hint + direct tether-settings jump verified. Docked over KEYone is
+  **not verified end-to-end** because Windows 10 on the test PC had no CDC-NCM driver bound
+  for the KEYone (Device Manager "CDC NCM" Code 28 → no USB network adapter; inbox
+  `usbncm.inf` matches only `USB\MS_COMP_WINNCM`, KEYone exposes generic
+  `USB\Class_02&SubClass_0d&Prot_00`). The Samsung daily phone remains the verified Docked
+  device.
+- **Security suite (78 checks, count unchanged):** pairing check adds the `ncm` prefix
+  assert + the AOSP tether-settings fallback assert — **78 passed, 0 failed, 0 skipped,
+  78 checks**. Docs: both READMEs + INSTALL, pocket SECURITY-REVIEW §8.17,
+  SECURITY-DECISIONS D24, pocket CHANGELOG. Release: pocket **v0.3.2**
+  `LilyPocket-0.3.2.apk` (20,935,883 B, sha256 `cb3752805a1e4125…`); desktop v1.1.0 zip
+  asset refreshed with the updated repo files.
+
 ## 2026-12-27 (evening) — Lily Pocket v0.3.1: Docked UI truthfulness fix + airplane-mode Docked confirmed
 
 - **Phone-only fix (lily-pocket v0.3.1 / versionCode 5; desktop app code unchanged):**

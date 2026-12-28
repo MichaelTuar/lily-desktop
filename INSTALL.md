@@ -156,7 +156,12 @@ automatically next time you plug in. Android doesn't let apps flip USB tethering
 so that one switch is yours; the app just opens the screen for you.
 On Windows the phone's USB network often starts as Public; `Start Lily Phone.bat` (or
 `scripts\docked-network.ps1`) asks for UAC once and marks **only that USB adapter** Private
-so the existing Private-profile firewall rule applies.
+so the existing Private-profile firewall rule applies. Tested on Samsung Android 16
+(including airplane mode). BlackBerry KEYone (Android 8.1) was tested too: pairing + amber
+waiting pill + direct tether-settings jump work and its CDC-NCM `ncm0` interface is
+recognized, but Docked needs a Windows CDC-NCM driver for the KEYone — the test PC's
+Windows 10 had none bound (Device Manager showed "CDC NCM" Code 28 → no USB network
+adapter).
 
 If your PC's LAN IP changes or you move to a new PC, run `generate-tls-cert.ps1 -Force`,
 pick the new certificate in Lily Pocket (menu → Connection → Pairing…) and restart phone

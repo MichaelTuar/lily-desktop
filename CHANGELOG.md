@@ -2,6 +2,28 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
+## 2026-12-27 (evening) — Lily Pocket v0.3.1: Docked UI truthfulness fix + airplane-mode Docked confirmed
+
+- **Phone-only fix (lily-pocket v0.3.1 / versionCode 5; desktop app code unchanged):**
+  unplugging the cable or turning USB tethering off now clears the Docked door and drops the
+  light to "· reconnecting" at once (`LilyApi.onUsbDoorCleared()` + watcher update + refresh
+  on app resume), and the waiting hint is an amber prompt ("Docked mode on · USB tethering
+  off — tap to turn it on" when plugged / "Docked mode on · plug in the USB cable to dock"
+  when unplugged) instead of a blue "Docked" label. Blue **· Docked** only shows while the
+  verified USB door answered. No new permissions/endpoints/cert changes; fail-closed
+  behavior strengthened.
+- **Airplane mode confirmed:** owner + on-device test with airplane mode ON (Wi-Fi + mobile
+  data off) + USB tethering ON → blue **· Docked** works.
+- **Security suite (78 checks, count unchanged):** pairing static check extended with
+  Docked-truthfulness asserts (`onUsbDoorCleared()`, watcher drops the USB door when
+  `UsbDock.isTetherUp()` goes false, waiting hint follows tether/cable state, ON_RESUME
+  refresh via `LifecycleEventObserver`) — **78 passed, 0 failed, 0 skipped, 78 checks**.
+- **Docs:** desktop README + INSTALL Docked sections updated (waiting hint, airplane-mode
+  confirmed, immediate blue-badge drop and automatic re-dock); pocket README /
+  SECURITY-REVIEW §8.17 / SECURITY-DECISIONS D24 / CHANGELOG synced. Pocket Release
+  **v0.3.1** asset `LilyPocket-0.3.1.apk` (20,935,879 B, sha256 `f3c95822f427b0ff…`);
+  desktop v1.1.0 zip asset refreshed with the updated repo files.
+
 ## 2026-12-27 (afternoon) — Docked mode (USB cable) support + double-click `.bat` launchers · v1.1.0
 
 - **Docked mode (decision D24, SECURITY-REVIEW §8.17):** Lily Pocket can now talk to the PC

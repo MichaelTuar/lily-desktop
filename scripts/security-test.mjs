@@ -1593,6 +1593,10 @@ async function main() {
       assert.ok(/checkValidity\(\)/.test(pairing), 'imported cert validity must be checked');
       const main = stripComments(fs.readFileSync(path.join(srcRoot, 'java', 'dev', 'lily', 'companion', 'MainActivity.kt'), 'utf8'));
       assert.ok(/PairingScreen\(/.test(main) && /LilyPairing\.isVerified\(\)/.test(main), 'MainActivity must gate the UI behind pairing');
+      assert.ok(/fun\s+onUsbDoorCleared\s*\(\s*\)/.test(api), 'LilyApi must expose onUsbDoorCleared() so the Docked door fails closed when tethering drops');
+      assert.ok(/LilyApi\.onUsbDoorCleared\(\)/.test(main) && /UsbDock\.isTetherUp\(\)/.test(main), 'MainActivity must drop the USB door when USB tethering disappears');
+      assert.ok(/tetherUp/.test(main) && /plug in the USB cable to dock/.test(main), 'Docked waiting hint must follow the tether/cable state instead of claiming Docked');
+      assert.ok(/LifecycleEventObserver/.test(main) && /resumeTick/.test(main), 'Docked/link state must refresh on app resume so reopening never shows a stale door');
       return `HTTPS :3443 tunnel constant only; token + PC IP + cert entered at runtime; ${kotlinFiles.length} Kotlin files clean; single pinned openConnection() helper`;
     });
   } else {

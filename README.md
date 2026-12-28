@@ -335,14 +335,17 @@ in Lily Pocket opens your phone's USB-tethering screen for you — one tap, then
 1. Plug the phone into the PC/laptop with a **data-capable** USB cable.
 2. Open Lily Pocket → menu (⚙️) → Settings → turn on **Docked mode (USB cable)**. If USB
    tethering is off, your phone's tethering screen opens — turn **USB tethering** ON, then
-   come back to Lily. (A blue **"Docked: tap to turn on USB tethering"** pill on Lily's
-   screen takes you there anytime.)
+   come back to Lily. (An amber waiting pill on Lily's screen takes you there anytime:
+   **"Docked mode on · USB tethering off — tap to turn it on"** when the cable is plugged
+   in, or **"Docked mode on · plug in the USB cable to dock"** when it isn't.)
 3. Wait a few seconds: the dot next to "Lily" turns **blue** and shows **· Docked**. Chat,
-   voice, speech-to-text and memory all work — with Wi-Fi and mobile data off on the phone,
-   and even with the PC's Wi-Fi off. Your phone charges while docked.
-4. Unplug the cable (or turn tethering off): the Docked door disappears immediately and
-   Lily falls back to WireGuard → home Wi-Fi, or offline/red if neither exists — never
-   plaintext.
+   voice, speech-to-text and memory all work — with Wi-Fi and mobile data off on the phone
+   (even **airplane mode** on + USB tethering on), and even with the PC's Wi-Fi off. Your
+   phone charges while docked.
+4. Unplug the cable (or turn tethering off): the blue **· Docked** badge disappears within a
+   few seconds (the light drops to **reconnecting** at once) and Lily falls back to
+   WireGuard → home Wi-Fi, or offline/red if neither exists — never plaintext. Docked mode
+   stays on, so plugging back in + tethering on turns her blue again on her own.
 
 **How it stays secure:** USB tethering only gives the phone and PC a private wired network;
 Lily still speaks the same HTTPS-only API on port 3443 with the pairing token, and trusts

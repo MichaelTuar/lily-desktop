@@ -109,7 +109,7 @@ It opens the same backend plus an **HTTPS phone door on port 3443**, encrypted w
 certificate only your phone trusts:
 
 - **Docked USB:** phone plugged into the PC with USB tethering on → **blue** light (no Wi-Fi,
-  mobile data or internet needed)
+  mobile data or internet needed — works even in airplane mode)
 - **WireGuard tunnel:** `https://10.66.0.1:3443` (green light on the phone)
 - **Home Wi-Fi:** `https://<your PC's LAN IP>:3443` (encrypted — yellow light)
 
@@ -144,12 +144,16 @@ Then install Lily Pocket on your phone and pair it:
 **Docked mode (optional, USB cable — no Wi-Fi or data needed):** plug the phone into the
 PC/laptop with a data-capable USB cable. In Lily Pocket: menu → Settings → turn on
 **Docked mode (USB cable)**. If USB tethering is off, your phone's tethering screen opens —
-turn **USB tethering** ON and come back (or tap the blue "Docked: tap to turn on USB
-tethering" pill). The dot turns **blue · Docked** within a few seconds; chat, voice and mic
-all work with Wi-Fi and mobile data off — even with the PC's Wi-Fi off — and your phone
-charges while plugged in. Unplug the cable and she falls back to WireGuard / home Wi-Fi, or
-offline (red) if neither exists — never plaintext. Android doesn't let apps flip USB
-tethering themselves, so that one switch is yours; the app just opens the screen for you.
+turn **USB tethering** ON and come back (or tap the amber waiting pill: "Docked mode on ·
+USB tethering off — tap to turn it on", or "Docked mode on · plug in the USB cable to
+dock" when unplugged). The dot turns **blue · Docked** within a few seconds; chat, voice and
+mic all work with Wi-Fi and mobile data off — even with the PC's Wi-Fi off, and even in
+airplane mode with USB tethering on — and your phone charges while plugged in. The blue
+**· Docked** badge only shows while the cable link is actually verified; unplug the cable
+and the light drops to **reconnecting** at once and falls back to WireGuard / home Wi-Fi, or
+offline (red) if neither exists — never plaintext. Docked mode stays on so she re-docks
+automatically next time you plug in. Android doesn't let apps flip USB tethering themselves,
+so that one switch is yours; the app just opens the screen for you.
 On Windows the phone's USB network often starts as Public; `Start Lily Phone.bat` (or
 `scripts\docked-network.ps1`) asks for UAC once and marks **only that USB adapter** Private
 so the existing Private-profile firewall rule applies.

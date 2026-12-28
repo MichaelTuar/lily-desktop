@@ -348,11 +348,11 @@ in Lily Pocket opens your phone's USB-tethering screen for you — one tap, then
    stays on, so plugging back in + tethering on turns her blue again on her own.
 
 **Device note:** verified on a Samsung phone on Android 16 (including airplane mode). The
-BlackBerry KEYone (Android 8.1) was also tested: pairing works, but Docked over the KEYone
-is not verified end-to-end — its USB tether is CDC-NCM (`ncm0`) and the test Windows 10 PC
-had no CDC-NCM driver bound (Device Manager showed "CDC NCM" Code 28, no USB network
-adapter). `main` adds `ncm0` detection and an Android 8.x tether-settings jump for it (not
-in the published v0.3.1 APK yet).
+BlackBerry KEYone (Android 8.1) was also tested: the app installs, pairs and runs, recognizes
+the KEYone's CDC-NCM tether interface (`ncm0`), and its amber waiting pill opens the
+tethering screen directly — but Docked over the KEYone is not verified end-to-end because
+the test Windows 10 PC had no CDC-NCM driver bound (Device Manager showed "CDC NCM" Code 28,
+no USB network adapter).
 
 **How it stays secure:** USB tethering only gives the phone and PC a private wired network;
 Lily still speaks the same HTTPS-only API on port 3443 with the pairing token, and trusts

@@ -2,57 +2,12 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
-## 2026-12-27 (night) — Lily Pocket v0.3.2: BlackBerry KEYone / Android 8.1 support pass (CDC-NCM `ncm0` + AOSP tether-settings fallback)
-
-- **Phone-only changes (lily-pocket v0.3.2 / versionCode 6; desktop app code unchanged):**
-  `UsbDock.kt` recognizes `ncm*` USB-tether interfaces (KEYone / Android 8.x CDC-NCM uses
-  `ncm0`, phone `192.168.42.129/24`, instead of `rndis0`); `openTetherSettings` adds the AOSP
-  `com.android.settings/.TetherSettings` activity fallback for Android 8.x where
-  `android.settings.TETHER_SETTINGS` resolves to nothing (verified on KEYone: the amber
-  waiting pill opens Tethering & Mobile Hotspot directly). On KEYone with tethering on the
-  app recognizes `ncm0`, scans `192.168.42.0/24`, finds no PC host, stays yellow over LAN
-  and never falsely claims Docked.
-- **KEYone test result:** v0.3.2 APK installed + paired over home Wi-Fi (yellow light,
-  pairing works); waiting hint + direct tether-settings jump verified. Docked over KEYone is
-  **not verified end-to-end** because Windows 10 on the test PC had no CDC-NCM driver bound
-  for the KEYone (Device Manager "CDC NCM" Code 28 → no USB network adapter; inbox
-  `usbncm.inf` matches only `USB\MS_COMP_WINNCM`, KEYone exposes generic
-  `USB\Class_02&SubClass_0d&Prot_00`). The Samsung daily phone remains the verified Docked
-  device.
-- **Security suite (78 checks, count unchanged):** pairing check adds the `ncm` prefix
-  assert + the AOSP tether-settings fallback assert — **78 passed, 0 failed, 0 skipped,
-  78 checks**. Docs: both READMEs + INSTALL, pocket SECURITY-REVIEW §8.17,
-  SECURITY-DECISIONS D24, pocket CHANGELOG. **No v0.3.2 GitHub release** (owner decision —
-  the generic fixes stay on `main` at versionCode 6; the public APK remains **v0.3.1**).
-  Desktop v1.1.0 zip asset refreshed with the updated repo files.
-
-## 2026-12-27 (evening) — Lily Pocket v0.3.1: Docked UI truthfulness fix + airplane-mode Docked confirmed
-
-- **Phone-only fix (lily-pocket v0.3.1 / versionCode 5; desktop app code unchanged):**
-  unplugging the cable or turning USB tethering off now clears the Docked door and drops the
-  light to "· reconnecting" at once (`LilyApi.onUsbDoorCleared()` + watcher update + refresh
-  on app resume), and the waiting hint is an amber prompt ("Docked mode on · USB tethering
-  off — tap to turn it on" when plugged / "Docked mode on · plug in the USB cable to dock"
-  when unplugged) instead of a blue "Docked" label. Blue **· Docked** only shows while the
-  verified USB door answered. No new permissions/endpoints/cert changes; fail-closed
-  behavior strengthened.
-- **Airplane mode confirmed:** owner + on-device test with airplane mode ON (Wi-Fi + mobile
-  data off) + USB tethering ON → blue **· Docked** works.
-- **Security suite (78 checks, count unchanged):** pairing static check extended with
-  Docked-truthfulness asserts (`onUsbDoorCleared()`, watcher drops the USB door when
-  `UsbDock.isTetherUp()` goes false, waiting hint follows tether/cable state, ON_RESUME
-  refresh via `LifecycleEventObserver`) — **78 passed, 0 failed, 0 skipped, 78 checks**.
-- **Docs:** desktop README + INSTALL Docked sections updated (waiting hint, airplane-mode
-  confirmed, immediate blue-badge drop and automatic re-dock); pocket README /
-  SECURITY-REVIEW §8.17 / SECURITY-DECISIONS D24 / CHANGELOG synced. Pocket Release
-  **v0.3.1** asset `LilyPocket-0.3.1.apk` (20,935,879 B, sha256 `f3c95822f427b0ff…`);
-  desktop v1.1.0 zip asset refreshed with the updated repo files.
-
-## 2026-12-27 (afternoon) — Docked mode (USB cable) support + double-click `.bat` launchers · v1.1.0
+## 2026-12-27 — Docked mode (USB cable) support + double-click `.bat` launchers · Desktop v1.1.0 / Pocket v0.3.0
 
 - **Docked mode (decision D24, SECURITY-REVIEW §8.17):** Lily Pocket can now talk to the PC
   over just a USB cable (Android USB tethering), with no Wi-Fi, mobile data or internet —
-  blue **· Docked** light, phone charges while plugged in. Desktop-side changes:
+  even with the PC's Wi-Fi off or the phone in airplane mode; blue **· Docked** light,
+  phone charges while plugged in. Desktop-side changes:
   - `scripts/generate-tls-cert.ps1` adds **`DNS=lily-pc`** to the certificate SANs (stable
     name for the Docked door; `LilyConfig.USB_TLS_NAME` on the phone verifies the cert
     against it with Android's default hostname verifier). Existing installs: re-run with
@@ -61,19 +16,46 @@ A running record of what changed in Lily Desktop. Newest at the top.
     adapter and, if Windows marked its network Public, asks for UAC once and switches that
     one adapter to **Private** so the existing Private-profile TCP 3443 firewall rule
     applies. `start-lily-phone.ps1` runs it at launch (no-op when no tethered phone).
-  - Security suite: pairing static check extended (`USB_TLS_NAME = "lily-pc"`, default
-    hostname verifier against `lily-pc`, no trust-all verifier, `usbDoor` flag,
-    `ConnectionMode.USB`, `UsbDock.kt` present) — still **78 checks**, 78 passed.
 - **Double-click `.bat` launchers (fresh-download UX fix):** the `.lnk` shortcuts are
   gitignored (local only), so GitHub downloads had no clickable Start/Stop. Added
   `Start Lily.bat`, `Start Lily Phone.bat`, `Stop Lily.bat`, `Erase Lily's Memories.bat`
   (thin wrappers around the existing `.ps1` scripts, `%~dp0`, pause on error) and updated
   README / INSTALL / usage-guide / launcher messages to reference the `.bat` files.
+- **Phone-only follow-ups folded into Pocket v0.3.0 (same day; desktop app code unchanged):**
+  - **Docked UI truthfulness (owner bug report):** unplugging the cable or turning USB
+    tethering off clears the Docked door and drops the light to "· reconnecting" at once
+    (`LilyApi.onUsbDoorCleared()` + watcher update + refresh on app resume / `resumeTick`);
+    blue **· Docked** only shows while the verified USB door answered, and an amber waiting
+    hint ("Docked mode on · USB tethering off — tap to turn it on" / "plug in the USB cable
+    to dock") replaces the old blue pill. Airplane-mode Docked confirmed live.
+  - **BlackBerry KEYone / Android 8.1:** `UsbDock.kt` also recognizes CDC-NCM tether
+    interfaces (`ncm*`, KEYone uses `ncm0`), and `openTetherSettings` tries the AOSP
+    `com.android.settings/.TetherSettings` screen for Android 8.x where
+    `android.settings.TETHER_SETTINGS` resolves to nothing (verified on KEYone: amber pill
+    opens Tethering & Mobile Hotspot directly). KEYone pairing + hint + deep link verified;
+    Docked on KEYone is **not verified end-to-end** because Windows 10 on the test PC had no
+    CDC-NCM driver bound for it (Device Manager "CDC NCM" Code 28 → no USB network adapter;
+    inbox `usbncm.inf` matches only `USB\MS_COMP_WINNCM`, KEYone exposes generic
+    `USB\Class_02&SubClass_0d&Prot_00`). The Samsung daily phone remains the verified
+    Docked device.
+  - **Version note:** the phone release stays single-numbered **v0.3.0** (rebuilt asset,
+    `versionCode 6`, `versionName "0.3.0"`, `LilyPocket-0.3.0.apk` 20,935,883 B); interim
+    v0.3.1 / v0.3.2 GitHub releases were pruned to keep Releases tidy.
+- **Security suite (78 checks, count unchanged):** pairing static check extended
+  (`USB_TLS_NAME = "lily-pc"`, default hostname verifier against `lily-pc`, no trust-all
+  verifier, `usbDoor` flag, `ConnectionMode.USB`, `UsbDock.kt`, `onUsbDoorCleared()`,
+  watcher drops USB door on `UsbDock.isTetherUp()` false, waiting hint follows tether/
+  cable state, ON_RESUME refresh, `ncm` prefix, AOSP tether-settings fallback) — **78
+  passed, 0 failed, 0 skipped, 78 checks**.
 - **README/INSTALL:** "Why Docked mode?" (owner's copy), "What is USB tethering?", how-to
-  steps, blue-light door list, cert SAN note, D1–D24, Desktop Release v1.1.0 zip.
+  steps, blue-light door list, cert SAN note, KEYone/device note, D1–D24, Desktop Release
+  v1.1.0 zip.
 - **Verified:** `npm test` **78 passed, 0 failed, 0 skipped, 78 checks**; APK v0.3.0
-  (21,070,998 B) scanned clean; owner live-tested Docked over USB with phone Wi-Fi/data off
-  and PC Wi-Fi off. Desktop Release **v1.1.0** asset `lily-desktop-v1.1.0.zip`.
+  rebuilt **20,935,883 B** (versionCode 6, versionName 0.3.0), 124 entries, scanned clean
+  (0 personal-data hits); owner live-tested Docked over USB on Samsung Android 16 with
+  phone Wi-Fi/data off, PC Wi-Fi off, and airplane mode; KEYone pairing/hint/deep-link
+  tested. Desktop Release **v1.1.0** asset `lily-desktop-v1.1.0.zip`; Pocket Release
+  **v0.3.0** asset `LilyPocket-0.3.0.apk` (rebuilt).
 
 ## 2026-12-27 (late night, 2) — Universal Lily Pocket APK + first-run pairing screen (F1 resolved): no token, certificate or PC IP compiled into the phone app
 

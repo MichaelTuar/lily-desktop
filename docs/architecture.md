@@ -527,8 +527,9 @@ Owner beta-tested the feedback-pass build. Changes:
   * Lo-fi radio is now a 3-track playlist: LOFI_TRACKS = Rainy Window (72 bpm, Fmaj9-Em9-Dm9-
     Cmaj9), Late Study (66 bpm, Am9-Fmaj9-Cmaj9-Em9), Slow Sunday (76 bpm, Dm9-Bbmaj9-Fmaj9-Gm9).
     synthLofi(sampleRate, trackIndex) renders 12 bars per track (three 4-bar passes with melody
-    / drum / ghost-hat variation + edge fades) -> ~38-44 s each, ~121 s unique before repeat,
-    ~2 s per track at 44.1 kHz. createAmbienceEngine renders track 0 synchronously on first
+    / drum / ghost-hat variation + edge fades) at 22.05 kHz internally (WebAudio resamples up;
+    lo-fi is already low-passed at 3.6 kHz) -> ~38-44 s each, ~121 s unique before repeat,
+    ~1 s per track. createAmbienceEngine renders track 0 synchronously on first
     click, renders tracks 1-2 via delayed timers while track 0 plays, and playLofiTrack()
     advances on source.onended (wraps around; falls back to current track if next isn't ready).
   * Presets: off | rain (unchanged mix) | cozy (rain .08, wind .22, lofi .70, fire .18 - less

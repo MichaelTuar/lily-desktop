@@ -111,7 +111,9 @@ function makeNoiseBuffer(ctx, seconds, brown) {
 // Node too. Returns { L, R, seconds, track, name }.
 // ---------------------------------------------------------------------------
 export function synthLofi(sampleRate, trackIndex = 0) {
-  const sr = sampleRate || 44100;
+  // Render at 22.05 kHz (plenty for a 3.6 kHz low-passed lo-fi bed; WebAudio
+  // resamples it up when playing) so first-click generation stays ~1 s.
+  const sr = Math.min(22050, sampleRate || 44100);
   const idx = ((Math.floor(Number(trackIndex) || 0) % LOFI_TRACKS.length) + LOFI_TRACKS.length) % LOFI_TRACKS.length;
   const def = LOFI_TRACKS[idx];
   const bpm = def.bpm;
@@ -295,7 +297,7 @@ export function synthLofi(sampleRate, trackIndex = 0) {
     L[k] *= e; R[k] *= e;
     L[len - 1 - k] *= e; R[len - 1 - k] *= e;
   }
-  return { L, R, seconds, track: idx, name: def.name };
+  return { L, R, seconds, track: idx, name: def.name, sampleRate: sr };
 }
 
 // ---------------------------------------------------------------------------
@@ -389,7 +391,7 @@ export function synthFire(sampleRate) {
 
 function floatBufferToAudio(ctx, synth) {
   const data = synth(ctx.sampleRate);
-  const buf = ctx.createBuffer(2, data.L.length, ctx.sampleRate);
+  const buf = ctx.createBuffer(2, data.L.length, data.sampleRate || ctx.sampleRate);
   buf.copyToChannel(data.L, 0);
   buf.copyToChannel(data.R, 1);
   return buf;
@@ -453,21 +455,19 @@ export function createAmbienceEngine() {
     try { src.start(); } catch (e) {}
   }
 
-  // Render the remaining playlist tracks a little after the first one starts,
-  // so the first ambience click stays snappy (one track, ~1.5-2 s).
+  // Render the remaining playlist tracks later while track 1 is playing, so
+  // the first ambience click stays snappy (~1 s) and doesn't jank the first
+  // few seconds. (Track 1 is ~38-44 s, plenty of time.)
   function scheduleLofiRest() {
     for (let k = 1; k < LOFI_TRACKS.length; k++) {
       if (lofiPlayer.buffers[k] || lofiPlayer.timers[k]) continue;
       lofiPlayer.timers[k] = setTimeout(() => {
         lofiPlayer.timers[k] = null;
-        if (disposed || !ctx || lofiPlayer.buffers[k]) return;
+        if (disposed || !ctx || lofiPlayer.buffers[k] || !state.enabled) return;
         try {
           lofiPlayer.buffers[k] = floatBufferToAudio(ctx, (sr) => synthLofi(sr, k));
-          if (lofiPlayer.current === k - 1) {
-            // Current track is ending soon? onended will pick it up on its own.
-          }
         } catch (e) { /* track stays unavailable; the playlist skips it */ }
-      }, 900 + k * 1800);
+      }, 7000 + (k - 1) * 8000);
     }
   }
 
@@ -594,13 +594,13 @@ export function createAmbienceEngine() {
       state.preset = p.id;
       state.mix = { ...p.mix };
       state.enabled = p.id !== 'off';
-      if (state.enabled) { if (build()) apply(); else state.enabled = false; }
+      if (state.enabled) { if (build()) { apply(); scheduleLofiRest(); } else state.enabled = false; }
       else apply();
       return api.getState();
     },
     setEnabled(on) {
       state.enabled = !!on;
-      if (state.enabled) { if (build()) apply(); else state.enabled = false; }
+      if (state.enabled) { if (build()) { apply(); scheduleLofiRest(); } else state.enabled = false; }
       else apply();
       return api.getState();
     },
@@ -614,7 +614,7 @@ export function createAmbienceEngine() {
       state.mix[layer] = clamp01(v);
       state.preset = 'custom';
       state.enabled = mixSum() > 0.02;
-      if (state.enabled) { if (build()) apply(); } else apply();
+      if (state.enabled) { if (build()) { apply(); scheduleLofiRest(); } } else apply();
       return api.getState();
     },
     getState() {

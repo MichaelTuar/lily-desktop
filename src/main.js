@@ -127,7 +127,9 @@ function defaultSettings() {
     // Lumi roommates, and Parallel Play. Kept here (not in the right-click
     // menu) and pushed to the avatar window as 'desk' commands.
     extras: {
-      deskProps: ['lamp', 'mug'],
+      // Clean desktop by default (just Lily) - props/pets are opt-in from the
+      // Cosmetic tab (also keeps orbiting mode uncluttered).
+      deskProps: [],
       pets: { mochi: false, lumi: false },
       parallelPlay: true,
     },
@@ -141,7 +143,7 @@ function defaultSettings() {
 const DESK_PROPS = ['lamp', 'mug', 'plant', 'frame', 'books', 'shell'];
 
 function normalizeExtras(raw) {
-  const base = { deskProps: ['lamp', 'mug'], pets: { mochi: false, lumi: false }, parallelPlay: true };
+  const base = { deskProps: [], pets: { mochi: false, lumi: false }, parallelPlay: true };
   if (!raw || typeof raw !== 'object') return base;
   if (Array.isArray(raw.deskProps)) {
     base.deskProps = Array.from(new Set(raw.deskProps.filter((p) => DESK_PROPS.includes(p))));

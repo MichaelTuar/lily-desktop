@@ -1644,21 +1644,30 @@ async function main() {
     return 'morning/evening claimed once; invalid slot 400; logs count-only';
   });
 
-  await check('[DOODLE: id] is allowlisted: valid ids become [doodle:id], anything else is stripped', async () => {
+  await check('[DOODLE: id] is opt-in (doodleReplies:true): valid ids become [doodle:id], default & hostile are stripped', async () => {
+    // Default (no flag = "Lily can send doodles?" OFF): no protocol, markers stripped.
     mockState.reply = 'aww, look at this [DOODLE: cat]';
     let cr = await postJson(PORT, '/api/chat', { message: 'tell me something cozy about rain', model: 'mock-plain' });
     assert.equal(cr.status, 200);
-    assert.ok(cr.json.reply.includes('[doodle:cat]'), 'valid doodle becomes a [doodle:cat] token');
+    assert.ok(!cr.json.reply.includes('[doodle:') && !cr.json.reply.includes('[DOODLE'), 'without doodleReplies:true no doodle token survives');
+    assert.ok(!String(lastGenerate().body.system || '').includes('Doodle stickers'), 'no doodle protocol in system when disabled');
+    // Opt-in: user turned "Lily can send doodles?" on -> protocol + valid tokens.
+    mockState.reply = 'aww, look at this [DOODLE: cat]';
+    cr = await postJson(PORT, '/api/chat', { message: 'tell me something cozy about rain', model: 'mock-plain', doodleReplies: true });
+    assert.equal(cr.status, 200);
+    assert.ok(cr.json.reply.includes('[doodle:cat]'), 'valid doodle becomes a [doodle:cat] token when enabled');
     assert.ok(!cr.json.reply.includes('[DOODLE'), 'raw DOODLE marker never survives');
+    assert.ok(String(lastGenerate().body.system || '').includes('Doodle stickers'), 'doodle protocol in system only when opted in');
+    // Hostile / unknown ids are stripped even when enabled.
     mockState.reply = 'haha [DOODLE: <script>alert(1)</script>] and [DOODLE: notadoodle]';
-    cr = await postJson(PORT, '/api/chat', { message: 'tell me a joke', model: 'mock-plain' });
+    cr = await postJson(PORT, '/api/chat', { message: 'tell me a joke', model: 'mock-plain', doodleReplies: true });
     assert.equal(cr.status, 200);
     assert.ok(!cr.json.reply.includes('<script') && !cr.json.reply.includes('[doodle:'), 'invalid / hostile ids are stripped');
     const backend = require(path.join(ROOT, 'backend', 'extras.js')).DOODLE_IDS.slice().sort();
     const rendererSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'doodles.js'), 'utf8');
     const rendererIds = [...rendererSrc.matchAll(/\['([a-z]+)', '[^']+'\]/g)].map((m) => m[1]).sort();
     assert.deepEqual(backend, rendererIds, 'backend + renderer doodle allowlists must match');
-    return `${backend.length} ids in sync; valid -> token, hostile -> stripped`;
+    return `${backend.length} ids in sync; opt-in gate for protocol + tokens; default/hostile stripped`;
   });
 
   await check('sketchbook stores allowlisted ids only, caps captions/entries, rejects unknown ids', async () => {

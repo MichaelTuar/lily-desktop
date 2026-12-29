@@ -1042,28 +1042,35 @@ function buildLamp(H) {
   return root;
 }
 
-// Little wooden side table with the coffee mug (steam puffs spawn from its top).
+// Modern minimal side table (light oak top, slim matte-black steel stem and
+// flat round base) holding the coffee mug. Steam puffs spawn from mugTop.
+// (Beta-test fix: the old chunky wooden pedestal read as "medieval".)
 function buildMug(H) {
   const root = new THREE.Group();
-  const wood = deskMat(0x9a6a45, { roughness: 0.8 });
-  const woodDark = deskMat(0x7a5234, { roughness: 0.85 });
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.085 * H, 0.085 * H, 0.016 * H, 24), wood);
-  top.position.y = 0.26 * H;
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * H, 0.035 * H, 0.252 * H, 12), woodDark);
-  leg.position.y = 0.126 * H;
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * H, 0.06 * H, 0.012 * H, 20), woodDark);
-  foot.position.y = 0.006 * H;
+  const topMat = deskMat(0xd6c3a5, { roughness: 0.6 });
+  const steel = deskMat(0x2a2e35, { roughness: 0.32, metalness: 0.75 });
+  const tableTopY = 0.262 * H;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.084 * H, 0.084 * H, 0.012 * H, 36), topMat);
+  top.position.y = tableTopY;
+  const edge = new THREE.Mesh(new THREE.TorusGeometry(0.084 * H, 0.0045 * H, 8, 36), steel);
+  edge.rotation.x = Math.PI / 2;
+  edge.position.y = tableTopY;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0065 * H, 0.0065 * H, tableTopY - 0.02 * H, 14), steel);
+  stem.position.y = (tableTopY - 0.02 * H) / 2 + 0.012 * H;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * H, 0.058 * H, 0.008 * H, 32), steel);
+  base.position.y = 0.004 * H;
   const mugMat = deskMat(0xe9e2d6, { roughness: 0.45 });
+  const mugY = tableTopY + 0.006 * H; // bottom of the mug sits on the table top
   const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * H, 0.026 * H, 0.058 * H, 20), mugMat);
-  mug.position.y = 0.268 * H + 0.029 * H;
+  mug.position.y = mugY + 0.029 * H;
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022 * H, 0.0055 * H, 8, 16, Math.PI * 1.25), mugMat);
-  handle.position.set(0.032 * H, 0.268 * H + 0.03 * H, 0);
+  handle.position.set(0.032 * H, mugY + 0.03 * H, 0);
   handle.rotation.z = -0.5;
   const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.026 * H, 20), new THREE.MeshBasicMaterial({ color: 0x4a2c1a }));
   coffee.rotation.x = -Math.PI / 2;
-  coffee.position.y = 0.268 * H + 0.0585 * H;
-  root.add(top, leg, foot, mug, handle, coffee);
-  root.userData.mugTop = new THREE.Vector3(0, 0.268 * H + 0.062 * H, 0);
+  coffee.position.y = mugY + 0.0585 * H;
+  root.add(top, edge, stem, base, mug, handle, coffee);
+  root.userData.mugTop = new THREE.Vector3(0, mugY + 0.062 * H, 0);
   return root;
 }
 
@@ -1177,8 +1184,9 @@ function rebuildDeskProps() {
   const want = new Set(Array.isArray(desk.config.props) ? desk.config.props : []);
   // Anchor positions as fractions of her height (kept inside the camera frame).
   const place = {
-    lamp: [0.31, -0.12], mug: [0.245, 0.05], plant: [-0.31, -0.12],
-    frame: [-0.27, 0.06], books: [-0.20, 0.15], shell: [0.155, 0.16],
+    lamp: [0.31, -0.12], mug: [0.25, 0.05], plant: [-0.31, -0.12],
+    // Polaroid and book stack get a little more breathing room (beta-test note).
+    frame: [-0.295, 0.045], books: [-0.155, 0.17], shell: [0.155, 0.16],
   };
   for (const id of DESK_PROP_IDS) {
     if (!want.has(id)) continue;
@@ -2987,12 +2995,14 @@ function poseJournaling(st, rig) {
   poseFoot(st, rig, 'right', new THREE.Vector3(-0.10, -0.30, 0.94));
   const k0 = poseKinematics(rig, st);
   const hipP = k0.P.hips ? rig.toAvatar(k0.P.hips) : new THREE.Vector3(0, 0.5 * scale, 0);
-  const pageL = hipP.clone().add(new THREE.Vector3(0.10 * scale, 0.30 * scale, 0.26 * scale));
-  const writeR = hipP.clone().add(new THREE.Vector3(-0.06 * scale, 0.36 * scale, 0.24 * scale));
-  poseIkArm(st, rig, 'left', pageL, new THREE.Vector3(0.5, -0.6, -0.4), { handDir: new THREE.Vector3(-0.2, -0.5, 0.7) });
-  poseIkArm(st, rig, 'right', writeR, new THREE.Vector3(-0.45, -0.5, -0.45), { handDir: new THREE.Vector3(0.3, -0.6, 0.5) });
-  poseCurlFingers(st, rig, 'left', 0.5, 0.2);
-  poseCurlFingers(st, rig, 'right', 0.8, 0.45);
+  // Hands rest low in her lap (beta-test fix: the old offsets held them too high
+  // and looked awkward). Page hand slightly forward-left, writing hand near it.
+  const pageL = hipP.clone().add(new THREE.Vector3(0.09 * scale, 0.20 * scale, 0.25 * scale));
+  const writeR = hipP.clone().add(new THREE.Vector3(-0.05 * scale, 0.23 * scale, 0.24 * scale));
+  poseIkArm(st, rig, 'left', pageL, new THREE.Vector3(0.45, -0.8, -0.35), { handDir: new THREE.Vector3(-0.2, -0.55, 0.65) });
+  poseIkArm(st, rig, 'right', writeR, new THREE.Vector3(-0.4, -0.8, -0.4), { handDir: new THREE.Vector3(0.25, -0.6, 0.5) });
+  poseCurlFingers(st, rig, 'left', 0.45, 0.2);
+  poseCurlFingers(st, rig, 'right', 0.7, 0.4);
 }
 
 // ---------------------------------------------------------------------------

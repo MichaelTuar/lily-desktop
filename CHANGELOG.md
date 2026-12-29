@@ -2,6 +2,38 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
+## 2026-12-29 — Beta-test feedback pass on the v1.1.0 feature build (local WIP, not pushed)
+
+- **Cosmetic tab (was Desk) + clean default:** Desk Drawer props AND Mochi/Lumi roommates now
+  default **OFF** (clean desktop with just Lily; no unticking while orbiting); tab renamed
+  "Cosmetic". settings.extras default deskProps = [].
+- **Decorate chat (new, Cosmetic tab):** chat color presets (Default blue/black always kept +
+  Midnight purple, Forest, Rosé, Amber, Mint, Deep ocean, Mono) and background + accent color
+  wheels; chat.css converted to --chat-* custom properties; foreground/overlay tint auto-picked for
+  dark or light backgrounds; reset button. Saved per-PC in localStorage.
+- **Desk prop polish:** polaroid + book stack spaced further apart; coffee mug now sits on a slim
+  matte-steel/light-oak modern side table (was a chunky "medieval" pedestal); journaling
+  (Parallel Play) pose hands lowered into her lap so they no longer float awkwardly.
+- **Rain tab v2 (ambience state version 2):** "Lamp crackle" renamed **Wind**; "Room hum" replaced
+  by a **Lo-fi radio** layer — a tiny generative lo-fi track (e-piano chords, bass, boom-bap
+  drums, vinyl dust) synthesized in JS into a seamless 4-bar loop; **Café murmur** rebuilt as
+  formant-synthesized background chatter (distant syllabic voices with pauses) instead of noise.
+  Presets: Off / Rain on the window / Cozy night / Café murmur / Focus rain. Old saved mixes are
+  ignored cleanly.
+- **Read with me:** speed slider removed (always 1.0×); ⏪ / ⏩ buttons now rewind / forward
+  **5 seconds**; new clickable YouTube-style player bar with current/total time (click anywhere
+  to jump; after finishing, click a part to hear it again). Per-chunk durations recorded on decode
+  for an accurate timeline; place still bookmarked.
+- **Doodles opt-in:** new "Lily can send doodles?" toggle (default **OFF**); with it off the
+  backend neither teaches the [DOODLE:id] tag nor lets tokens through (her replies stay plain
+  text); user can always send doodles. Security test updated for the opt-in gate.
+- **Composer 2-in-1 ★ button:** the pencil is now a plain ★ that opens a popup with two tabs:
+  **Doodle** (13 stickers) and **Sticky note** (write + pin to the notes layer). Extras button
+  icon replaced with our own inline SVG keepsake-drawer (no sparkle/star glyph resembling other
+  apps).
+- Feature build remains on the local WIP branch only (DEMO beta test); v1.0.0 on GitHub is
+  unchanged by this pass. Suite still 96/96.
+
 ## 2026-12-28 — Lily's extras (✨ panel in chat) + Hangout preview + Chatterbox Nano test engine — LOCAL BUILD, not pushed
 
 **Lily's extras — one new button in the chat header, right under the settings gear**

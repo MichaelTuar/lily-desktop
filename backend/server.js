@@ -520,8 +520,12 @@ app.post('/api/chat', async (req, res) => {
       systemParts.push(diaryRef);
       console.log('[BACKEND] diary replies context attached (system)');
     }
-    // Doodle sticker tag ([DOODLE: id]) — tiny, always present, never private.
-    systemParts.push(extras.DOODLE_PROTOCOL);
+    // Doodle sticker tag ([DOODLE: id]) is OPT-IN ("Lily can send doodles?" in
+    // the Doodles tab, default OFF): the desktop chat sends doodleReplies:true
+    // only when the user enabled it. Without the flag the model is never told
+    // about doodles and any stray [DOODLE:...] marker is stripped below.
+    const allowDoodles = !!(req.body && req.body.doodleReplies === true);
+    if (allowDoodles) systemParts.push(extras.DOODLE_PROTOCOL);
     if (systemParts.length) payload.system = systemParts.join('\n\n');
     const opts = {};
     if (persona.temperature !== null) opts.temperature = persona.temperature;
@@ -545,10 +549,17 @@ app.post('/api/chat', async (req, res) => {
       const s = String(t).trim();
       if (s) capturedLoops.push(s);
       return '';
-    }).replace(/\[DOODLE:\s*([a-z]+)\s*\]/gi, (_, id) => {
-      const low = String(id || '').toLowerCase();
-      return extras.DOODLE_IDS.includes(low) ? ' [doodle:' + low + '] ' : '';
-    }).replace(/\[DOODLE:[^\]]*\]?/g, '')
+    });
+    if (allowDoodles) {
+      responseText = responseText.replace(/\[DOODLE:\s*([a-z]+)\s*\]/gi, (_, id) => {
+        const low = String(id || '').toLowerCase();
+        return extras.DOODLE_IDS.includes(low) ? ' [doodle:' + low + '] ' : '';
+      });
+    } else {
+      // Opt-out: drop any doodle tokens too so her replies stay plain text.
+      responseText = responseText.replace(/\[doodle:[a-z]+\]/gi, '');
+    }
+    responseText = responseText.replace(/\[DOODLE:[^\]]*\]?/g, '')
       .replace(/\s{2,}/g, ' ').trim();
     if (captured.length) {
       const cb = loadClipboard();

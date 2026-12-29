@@ -355,12 +355,12 @@ TALKING TO LILY (MICROPHONE):
 
 
 
-LILY'S EXTRAS - THE SPARKLE BUTTON UNDER THE GEAR (chat window)
-----------------------------------------------------------------
+LILY'S EXTRAS - THE KEEPSAKE-DRAWER BUTTON UNDER THE GEAR (chat window)
+-----------------------------------------------------------------------
 Everything new lives in the chat window, NOT in Lily's right-click menu. In the
-chat header the gear (settings) has a new squiggle/star button right under it
-("Lily's extras - notes, rain, desk, study, doodles, keepsakes"). Click it to open
-a panel with six tabs:
+chat header the gear (settings) has a small keepsake-drawer icon right under it
+("Lily's extras - notes, rain, cosmetic, study, doodles, keepsakes"). Click it
+to open a panel with six tabs:
 
   NOTES     Sticky notes layer + daily routines.
             - "Pin notes above the chat" shows a small translucent notes strip
@@ -370,44 +370,58 @@ a panel with six tabs:
             - Each note has a check button (done - it leaves the list and is
               counted for tonight's check-in) and an x (dismiss).
             - Type a note and press Add to put it on the Remind-Me clipboard
-              (Lily can see it when you ask about your agenda).
+              (Lily can see it when you ask about your agenda). You can also
+              pin a quick sticky note from the star button beside + in chat.
             - "Ask Lily for a gentle note" leaves a small kind line on the layer.
             - Routines (once a day, skippable with "not now"): in the morning she
               asks what one thing you want to get done today and reads your
               notes/open loops; in the evening she asks how today treated you,
               mentions what you got done and asks how an open loop went.
-  RAIN      "Rain on the window" - procedural ambience made live in the browser
-            (rain on glass, lamp crackle, room hum, cafe murmur). No audio files,
-            no downloads. Pick a preset or mix the four layers and volume
-            yourself. With "Focus rain" ticked it starts with Focus Mode and
-            stops when the timer session ends. The Hangout rooms have their own
-            per-room mix.
-  DESK      Desk Drawer (a free catalogue - there is no shop, no currency):
-            toggle props for Lily's window: desk lamp (click it in her window to
-            cycle Dim -> Cozy -> Normal -> Bright -> Very Bright), coffee mug
-            (steams when you send a message), plant (grows slowly over ~8 weeks),
-            polaroid, books, seashell. Default is just lamp + mug.
-            Roommates: Mochi (curls up by the lamp) and Lumi (drifts near her
-            shoulder) - the two bundled pet VRMs. Tap a pet in her window for a
-            little hop; they react when she speaks. (Picking them up is a
-            someday thing, not in this build.)
-            Also: "Show message timestamps" (small time under each chat bubble,
-            restored history included).
+  RAIN      "Rain on the window" - procedural ambience made live in the browser:
+            Rain on glass, Wind, Lo-fi radio and Cafe murmur. No audio files, no
+            downloads. The Lo-fi radio layer is a little cozy lo-fi track
+            (electric-piano chords, soft bass, boom-bap drums) generated live by
+            the app, and Cafe murmur is synthesized background chatter. Pick a
+            preset or mix the four layers and volume yourself. With "Focus rain"
+            ticked it starts with Focus Mode and stops when the timer session
+            ends. (First activation takes about a second while the lo-fi track
+            and chatter are generated.)
+  COSMETIC  (the "Cosmetic" tab; Desk Drawer + Decorate chat)
+            Everything starts OFF so the desktop is clean - just Lily, nothing
+            to untick while orbiting. Turn on only what you like:
+            - Props: desk lamp (click it in her window to cycle Dim -> Cozy ->
+              Normal -> Bright -> Very Bright), coffee mug on a slim modern side
+              table (steams when you send a message), plant (grows slowly over
+              ~8 weeks), polaroid, stack of books, seashell.
+            - Roommates: Mochi (curls up near the keepsakes) and Lumi (drifts
+              near her shoulder) - the two bundled pet VRMs. Tap a pet for a
+              little hop; they react when she speaks.
+            - Decorate chat: pick a chat color preset (Default blue/black is
+              always there, plus Midnight purple, Forest, Rose, Amber, Mint,
+              Deep ocean, Mono) or choose your own chat background and accent
+              colors with the color wheels. Text color switches automatically
+              for dark or light backgrounds; "Reset to default" restores the
+              original blue/black.
+            - Chat: "Show message timestamps" (small time under each bubble,
+              restored history included; on by default).
   STUDY     Parallel play: while Focus Mode is running Lily settles into her
-            working pose (journaling) and stands back up when the focus block
-            ends (only if you aren't in Free Spirit mode).
+            working pose (journaling, hands resting low) and stands back up when
+            the focus block ends (only if you aren't in Free Spirit mode).
             Read with me: "Choose a document..." (PDF, txt, md, html, docx...)
-            -> she reads it aloud in your chosen voice, chunk by chunk.
-            Buttons: rewind chunk, play/pause, forward chunk; a speed slider
-            (0.75x - 1.5x); your place is bookmarked on this PC and resumes
-            next time. "Chat about this" sends the current excerpt to chat so
-            you can talk about it. "Unload" clears the book.
+            -> she reads it aloud in your chosen voice at normal (1.0x) speed,
+            chunk by chunk. Controls: rewind 5 seconds, play/pause, forward
+            5 seconds, and a YouTube-style player bar - click anywhere on it to
+            jump to that part (after she finishes you can click back and she
+            re-reads from there). Your place is bookmarked on this PC and resumes
+            next time. "Chat about this" sends the current excerpt to chat so you
+            can talk about it. "Unload" clears the book.
   DOODLES   Lily's sketchbook: "New doodle" makes her doodle something small
             (drawn live as an SVG shape - no images saved, no GPU). Click any
-            sketch to send it to chat as a sticker. In the chat input row the
-            pencil button beside + opens the doodle picker: click one to send it.
-            Lily can doodle back when a reply calls for it (her replies may carry
-            a tiny [DOODLE: id] tag which becomes a sticker).
+            sketch to send it to chat as a sticker. "Lily can send doodles?" is
+            OFF by default so her replies stay plain text; turn it on if you
+            want her to add a little sticker to fitting replies. In the chat
+            input row the star button beside + opens a 2-in-1 popup: Doodle
+            (pick one to send) or Sticky note (write a quick note and pin it).
   KEEP      Keepsakes: Question Jar (one small question a day - write your
             answer and press Save; old answers show below); Reply to her diary
             (her daily diary lines are listed with a write-back box - she
@@ -418,7 +432,7 @@ a panel with six tabs:
 
 Notes:
 - Notes / routines / sketchbook / keepsakes / reading need the backend running
-  (STEP 2), like the rest of chat. Desk props/roommates need the desktop app.
+  (STEP 2), like the rest of chat. Props/roommates need the desktop app.
 - "Our Year" is desktop-only (it opens the file with your default viewer).
 - The notes layer never logs your note text: the backend log records counts only.
 - The honesty rule is now part of the persona starter text and both Modelfiles.

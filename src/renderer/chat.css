@@ -1,5 +1,14 @@
 /* Floating Lily chat window. The window itself is transparent; #chat paints
    the rounded panel and fills the whole window so it resizes with it. */
+:root {
+  /* Themeable chat palette - extras.js "Decorate chat" overrides these inline. */
+  --chat-bg: 12, 16, 28;
+  --chat-panel: 12, 16, 28;
+  --chat-accent: 120, 170, 255;
+  --chat-fg: 232, 236, 245;
+  --chat-tint: 255, 255, 255;
+}
+
 html,
 body {
   width: 100%;
@@ -11,7 +20,7 @@ body {
 
 body {
   font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
-  color: #e8ecf5;
+  color: rgb(var(--chat-fg));
 }
 
 #chat {
@@ -21,10 +30,10 @@ body {
   flex-direction: column;
   box-sizing: border-box;
   padding: 8px 10px 10px;
-  background: rgba(12, 16, 28, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(var(--chat-bg), 0.94);
+  border: 1px solid rgba(var(--chat-tint), 0.18);
   border-radius: 10px;
-  color: #e8ecf5;
+  color: rgb(var(--chat-fg));
   font: 13px/1.4 "Segoe UI", system-ui, sans-serif;
   /* #chat-settings is positioned relative to the panel */
 }
@@ -37,7 +46,7 @@ body {
   justify-content: space-between;
   gap: 6px;
   padding: 1px 2px 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(var(--chat-tint), 0.14);
   -webkit-app-region: drag;
   user-select: none;
   cursor: move;
@@ -82,9 +91,9 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   font: 14px/1 "Segoe UI Symbol", "Segoe UI Emoji", "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
@@ -93,21 +102,21 @@ body {
 
 #chat-settings-toggle:hover,
 #chat-extras-toggle:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.2);
 }
 
 #chat-settings-toggle.open,
 #chat-extras-toggle.open {
-  background: rgba(120, 170, 255, 0.35);
-  border-color: rgba(120, 170, 255, 0.7);
+  background: rgba(var(--chat-accent), 0.35);
+  border-color: rgba(var(--chat-accent), 0.7);
 }
 
 #chat-header select {
   -webkit-app-region: no-drag;
   max-width: 140px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   padding: 2px 4px;
   font: 12px "Segoe UI", system-ui, sans-serif;
@@ -115,8 +124,8 @@ body {
 
 #chat-header select option,
 #chat-voice-row select option {
-  background: #121724;
-  color: #e8ecf5;
+  background: rgb(var(--chat-panel));
+  color: rgb(var(--chat-fg));
 }
 
 /* Voice picker row */
@@ -131,9 +140,9 @@ body {
 #chat-voice-row select {
   flex: 1 1 auto;
   min-width: 0;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   padding: 2px 4px;
   font: 12px "Segoe UI", system-ui, sans-serif;
@@ -144,16 +153,16 @@ body {
   min-width: 25px;
   height: 24px;
   padding: 0 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   font: 12px "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 #chat-voice-row button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.2);
 }
 
 #chat-voice-row button:disabled {
@@ -178,7 +187,7 @@ body {
   gap: 5px;
   margin-top: 6px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  border-bottom: 1px solid rgba(var(--chat-tint), 0.10);
 }
 
 #study-bar.hidden {
@@ -192,13 +201,13 @@ body {
   letter-spacing: 0.8px;
   padding: 2px 6px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.10);
-  color: #cdd6ea;
+  background: rgba(var(--chat-tint), 0.10);
+  color: rgba(var(--chat-fg), 0.86);
   white-space: nowrap;
 }
 
-#study-phase.focus { background: rgba(120, 170, 255, 0.28); color: #a8c7fa; }
-#study-phase.break { background: rgba(158, 206, 106, 0.22); color: #b9e08d; }
+#study-phase.focus { background: rgba(var(--chat-accent), 0.28); color: #a8c7fa; }
+#study-phase.break { background: rgba(158, 206, 106, 0.22); color: rgb(var(--chat-fg)); }
 #study-phase.paused { background: rgba(224, 179, 68, 0.20); color: #e8c56a; }
 
 #study-time {
@@ -215,16 +224,16 @@ body {
   min-width: 26px;
   height: 23px;
   padding: 0 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   font: 11.5px "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 #study-bar button:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.2);
 }
 
 #study-toggle {
@@ -236,16 +245,16 @@ body {
   min-width: 50px;
   height: 23px;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   padding: 2px 5px;
   font: 11.5px "Segoe UI", system-ui, sans-serif;
 }
 
 #study-note::placeholder {
-  color: rgba(232, 236, 245, 0.45);
+  color: rgba(var(--chat-fg), 0.5);
 }
 
 /* ---------------------------------------------------------------------------
@@ -261,8 +270,8 @@ body {
   overflow-y: auto;
   box-sizing: border-box;
   padding: 8px 9px;
-  background: rgba(16, 21, 36, 0.98);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(var(--chat-panel), 0.98);
+  border: 1px solid rgba(var(--chat-tint), 0.22);
   border-radius: 8px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
   font: 11px/1.35 "Segoe UI", system-ui, sans-serif;
@@ -278,7 +287,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
-  color: #a9b8d6;
+  color: rgba(var(--chat-fg), 0.72);
 }
 
 #chat-settings .setting-option {
@@ -291,35 +300,35 @@ body {
 }
 
 #chat-settings .setting-option:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--chat-tint), 0.06);
 }
 
 #chat-settings .setting-option input {
   margin: 2px 0 0;
   flex: 0 0 auto;
-  accent-color: #7aa8ff;
+  accent-color: rgb(var(--chat-accent));
 }
 
 #chat-settings select {
   flex: 1 1 auto;
   min-width: 0;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   padding: 2px 4px;
   font: 12px "Segoe UI", system-ui, sans-serif;
 }
 
 #chat-settings select option {
-  background: #121724;
-  color: #e8ecf5;
+  background: rgb(var(--chat-panel));
+  color: rgb(var(--chat-fg));
 }
 
 #chat-settings .settings-note {
   margin: 2px 4px 0;
   font-size: 11px;
-  color: #a9b8d6;
+  color: rgba(var(--chat-fg), 0.72);
 }
 
 #chat-settings .setting-row {
@@ -339,19 +348,19 @@ body {
 
 #chat-settings .setting-text b {
   font-weight: 600;
-  color: #eef2fb;
+  color: rgb(var(--chat-fg));
 }
 
 #chat-settings .setting-text small {
   font-size: 10.5px;
   line-height: 1.3;
-  color: #aab6cc;
+  color: rgba(var(--chat-fg), 0.68);
 }
 
 #chat-settings .setting-send-now {
   margin-top: 5px;
   padding-top: 7px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid rgba(var(--chat-tint), 0.12);
   border-radius: 0 0 5px 5px;
 }
 
@@ -360,9 +369,9 @@ body {
   min-width: 58px;
   max-width: 110px;
   padding: 3px 7px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.25);
   border-radius: 4px;
   font: 11px "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
@@ -372,19 +381,19 @@ body {
 }
 
 #mic-key-set:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.2);
 }
 
 #mic-key-set.capturing {
-  background: rgba(120, 170, 255, 0.35);
-  border-color: rgba(120, 170, 255, 0.8);
+  background: rgba(var(--chat-accent), 0.35);
+  border-color: rgba(var(--chat-accent), 0.8);
 }
 
 #mic-status-line {
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  color: #a9b8d6;
+  border-top: 1px solid rgba(var(--chat-tint), 0.1);
+  color: rgba(var(--chat-fg), 0.72);
   font-size: 10.5px;
   line-height: 1.35;
   white-space: pre-wrap;
@@ -394,9 +403,9 @@ body {
 #chat-mic {
   flex: 0 0 auto;
   min-width: 34px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   padding: 4px 7px;
   font: 13px/1.2 "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif;
@@ -406,7 +415,7 @@ body {
 }
 
 #chat-mic:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.2);
 }
 
 #chat-mic.listening {
@@ -447,7 +456,7 @@ body {
 }
 
 #chat-messages::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(var(--chat-tint), 0.18);
   border-radius: 3px;
 }
 
@@ -455,14 +464,14 @@ body {
   margin: 4px 0;
   padding: 4px 6px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--chat-tint), 0.08);
   white-space: pre-wrap;
   word-wrap: break-word;
   user-select: text;
 }
 
 #chat-messages .msg.user {
-  background: rgba(120, 170, 255, 0.22);
+  background: rgba(var(--chat-accent), 0.22);
 }
 
 #chat-messages .msg.pending {
@@ -477,7 +486,7 @@ body {
   border-radius: 4px;
   background: rgba(255, 150, 150, 0.12);
   border: 1px solid rgba(255, 150, 150, 0.25);
-  color: #ffd0d0;
+  color: rgb(var(--chat-fg));
   font: 11px/1.3 "Segoe UI", system-ui, sans-serif;
   white-space: pre-wrap;
   word-wrap: break-word;
@@ -486,7 +495,7 @@ body {
 #chat-status.info {
   background: rgba(150, 210, 170, 0.12);
   border-color: rgba(150, 210, 170, 0.25);
-  color: #d0f0d8;
+  color: rgb(var(--chat-fg));
 }
 
 #chat-status.hidden {
@@ -515,11 +524,11 @@ body {
   max-width: 100%;
   min-width: 0;
   padding: 2px 2px 2px 6px;
-  background: rgba(120, 170, 255, 0.2);
-  border: 1px solid rgba(120, 170, 255, 0.45);
+  background: rgba(var(--chat-accent), 0.2);
+  border: 1px solid rgba(var(--chat-accent), 0.45);
   border-radius: 10px;
   font: 10.5px/1.3 "Segoe UI", system-ui, sans-serif;
-  color: #e4ecfb;
+  color: rgba(var(--chat-fg), 0.92);
 }
 
 .attach-chip .attach-icon {
@@ -545,30 +554,30 @@ body {
   background: transparent;
   border: none;
   border-radius: 50%;
-  color: #cfd8ea;
+  color: rgba(var(--chat-fg), 0.86);
   font: 12px/1 "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 .attach-chip .attach-remove:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  background: rgba(var(--chat-tint), 0.2);
+  color: rgb(var(--chat-fg));
 }
 
 #chat-attach {
   flex: 0 0 auto;
   min-width: 24px;
   padding: 4px 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   font: 15px/1.15 "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 #chat-attach:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.2);
 }
 
 #chat-attach:disabled {
@@ -597,18 +606,18 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 1px 6px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--chat-tint), 0.14);
   border-radius: 8px;
   font-size: 10.5px;
-  color: #dbe6fb;
+  color: rgba(var(--chat-fg), 0.92);
 }
 
 #chat-input {
   flex: 1;
   min-width: 0;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   padding: 5px 7px;
   font: 13px "Segoe UI", system-ui, sans-serif;
@@ -616,7 +625,7 @@ body {
 }
 
 #chat-input:focus {
-  border-color: rgba(120, 170, 255, 0.65);
+  border-color: rgba(var(--chat-accent), 0.65);
 }
 
 #chat-input:disabled {
@@ -624,9 +633,9 @@ body {
 }
 
 #chat-send {
-  background: rgba(120, 170, 255, 0.35);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-accent), 0.35);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   padding: 5px 10px;
   font: 13px "Segoe UI", system-ui, sans-serif;
@@ -634,7 +643,7 @@ body {
 }
 
 #chat-send:hover:not(:disabled) {
-  background: rgba(120, 170, 255, 0.5);
+  background: rgba(var(--chat-accent), 0.5);
 }
 
 #chat-send:disabled {
@@ -656,8 +665,8 @@ body {
   max-height: calc(100% - 78px);
   display: flex;
   flex-direction: column;
-  background: rgba(16, 21, 36, 0.985);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(var(--chat-panel), 0.985);
+  border: 1px solid rgba(var(--chat-tint), 0.22);
   border-radius: 8px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
   font: 11px/1.35 "Segoe UI", system-ui, sans-serif;
@@ -674,29 +683,29 @@ body {
   flex-wrap: wrap;
   gap: 3px;
   padding: 6px 6px 5px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(var(--chat-tint), 0.12);
+  background: rgba(var(--chat-tint), 0.03);
 }
 
 .extras-tab {
   flex: 0 0 auto;
   padding: 3px 7px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #cdd6ea;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(var(--chat-tint), 0.08);
+  color: rgba(var(--chat-fg), 0.86);
+  border: 1px solid rgba(var(--chat-tint), 0.16);
   border-radius: 10px;
   font: 10.5px/1.2 "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 .extras-tab:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(var(--chat-tint), 0.16);
 }
 
 .extras-tab.active {
-  background: rgba(120, 170, 255, 0.34);
-  border-color: rgba(120, 170, 255, 0.75);
-  color: #ffffff;
+  background: rgba(var(--chat-accent), 0.34);
+  border-color: rgba(var(--chat-accent), 0.75);
+  color: rgb(var(--chat-fg));
 }
 
 #extras-body {
@@ -711,7 +720,7 @@ body {
 }
 
 #extras-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(var(--chat-tint), 0.18);
   border-radius: 3px;
 }
 
@@ -725,7 +734,7 @@ body {
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: #a9b8d6;
+  color: rgba(var(--chat-fg), 0.72);
 }
 
 .extras-title:first-child {
@@ -737,7 +746,7 @@ body {
   padding: 1px 5px;
   border-radius: 8px;
   background: rgba(158, 206, 106, 0.2);
-  color: #b9e08d;
+  color: rgb(var(--chat-fg));
   font-size: 9px;
   letter-spacing: 0.3px;
   text-transform: none;
@@ -747,7 +756,7 @@ body {
   margin: 5px 0 6px;
   font-size: 10.5px;
   line-height: 1.4;
-  color: #aab6cc;
+  color: rgba(var(--chat-fg), 0.68);
 }
 
 .extras-check {
@@ -760,13 +769,13 @@ body {
 }
 
 .extras-check:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--chat-tint), 0.06);
 }
 
 .extras-check input {
   margin: 2px 0 0;
   flex: 0 0 auto;
-  accent-color: #7aa8ff;
+  accent-color: rgb(var(--chat-accent));
 }
 
 .extras-check span {
@@ -778,13 +787,13 @@ body {
 
 .extras-check b {
   font-weight: 600;
-  color: #eef2fb;
+  color: rgb(var(--chat-fg));
 }
 
 .extras-check small {
   font-size: 10px;
   line-height: 1.3;
-  color: #aab6cc;
+  color: rgba(var(--chat-fg), 0.68);
 }
 
 .extras-row {
@@ -798,16 +807,16 @@ body {
 .extras-btn {
   flex: 0 0 auto;
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.22);
   border-radius: 5px;
   font: 11px "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 .extras-btn:hover:not(:disabled) {
-  background: rgba(120, 170, 255, 0.3);
+  background: rgba(var(--chat-accent), 0.3);
 }
 
 .extras-btn:disabled {
@@ -825,9 +834,9 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.08);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.08);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 5px;
   padding: 4px 6px;
   font: 11.5px/1.35 "Segoe UI", system-ui, sans-serif;
@@ -843,12 +852,12 @@ body {
 
 .extras-row input[type="text"]:focus,
 #extras-panel textarea:focus {
-  border-color: rgba(120, 170, 255, 0.65);
+  border-color: rgba(var(--chat-accent), 0.65);
 }
 
 .extras-doc-name {
   font-size: 10.5px;
-  color: #aab6cc;
+  color: rgba(var(--chat-fg), 0.68);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -864,22 +873,22 @@ body {
 
 .extras-chip {
   padding: 4px 8px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #cdd6ea;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(var(--chat-tint), 0.08);
+  color: rgba(var(--chat-fg), 0.86);
+  border: 1px solid rgba(var(--chat-tint), 0.16);
   border-radius: 10px;
   font: 10.5px "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 .extras-chip:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(var(--chat-tint), 0.16);
 }
 
 .extras-chip.active {
-  background: rgba(120, 170, 255, 0.34);
-  border-color: rgba(120, 170, 255, 0.75);
-  color: #ffffff;
+  background: rgba(var(--chat-accent), 0.34);
+  border-color: rgba(var(--chat-accent), 0.75);
+  color: rgb(var(--chat-fg));
 }
 
 .extras-slider-row {
@@ -888,7 +897,7 @@ body {
   gap: 8px;
   margin: 5px 0;
   font-size: 10.5px;
-  color: #cdd6ea;
+  color: rgba(var(--chat-fg), 0.86);
 }
 
 .extras-slider-row span {
@@ -899,7 +908,7 @@ body {
 .extras-slider-row input[type="range"] {
   flex: 1 1 auto;
   min-width: 0;
-  accent-color: #7aa8ff;
+  accent-color: rgb(var(--chat-accent));
   height: 14px;
 }
 
@@ -930,16 +939,16 @@ body {
   min-width: 28px;
   height: 24px;
   padding: 0 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e8ecf5;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.22);
   border-radius: 5px;
   font: 12px "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 .reader-controls button:hover:not(:disabled) {
-  background: rgba(120, 170, 255, 0.3);
+  background: rgba(var(--chat-accent), 0.3);
 }
 
 .reader-controls button:disabled {
@@ -948,14 +957,14 @@ body {
 }
 
 #reader-play.playing {
-  background: rgba(120, 170, 255, 0.4);
-  border-color: rgba(120, 170, 255, 0.8);
+  background: rgba(var(--chat-accent), 0.4);
+  border-color: rgba(var(--chat-accent), 0.8);
 }
 
 #reader-progress {
   margin-left: auto;
   font-size: 10.5px;
-  color: #aab6cc;
+  color: rgba(var(--chat-fg), 0.68);
   font-variant-numeric: tabular-nums;
 }
 
@@ -964,11 +973,11 @@ body {
   overflow-y: auto;
   margin: 5px 0;
   padding: 6px 7px;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(var(--chat-tint), 0.07);
+  border: 1px solid rgba(var(--chat-tint), 0.1);
   border-radius: 6px;
   font: 11px/1.45 "Segoe UI", system-ui, sans-serif;
-  color: #dbe4f5;
+  color: rgba(var(--chat-fg), 0.92);
   white-space: pre-wrap;
   user-select: text;
 }
@@ -987,35 +996,35 @@ body {
   align-items: center;
   gap: 2px;
   padding: 5px 3px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(var(--chat-tint), 0.06);
+  border: 1px solid rgba(var(--chat-tint), 0.14);
   border-radius: 7px;
-  color: #ffe6a8;
+  color: rgb(var(--chat-accent));
   cursor: pointer;
   font-family: inherit;
 }
 
 .sketch-item:hover {
-  background: rgba(120, 170, 255, 0.22);
+  background: rgba(var(--chat-accent), 0.22);
 }
 
 .sketch-item .sketch-caption {
   font-size: 9.5px;
   line-height: 1.2;
-  color: #cdd6ea;
+  color: rgba(var(--chat-fg), 0.86);
   text-align: center;
   word-break: break-word;
 }
 
 .sketch-item .sketch-date {
   font-size: 8.5px;
-  color: #8fa0bd;
+  color: rgba(var(--chat-fg), 0.55);
 }
 
 .sketchbook-empty {
   grid-column: 1 / -1;
   font-size: 10.5px;
-  color: #8fa0bd;
+  color: rgba(var(--chat-fg), 0.55);
   padding: 4px 0;
 }
 
@@ -1023,11 +1032,11 @@ body {
 .jar-question {
   margin: 2px 0 5px;
   padding: 6px 8px;
-  background: rgba(255, 224, 130, 0.1);
-  border: 1px solid rgba(255, 224, 130, 0.3);
+  background: rgba(var(--chat-accent), 0.12);
+  border: 1px solid rgba(var(--chat-accent), 0.34);
   border-radius: 6px;
   font: 12px/1.4 "Segoe UI", system-ui, sans-serif;
-  color: #ffeec2;
+  color: rgb(var(--chat-fg));
 }
 
 .jar-history {
@@ -1042,13 +1051,13 @@ body {
 .jar-history-item {
   font-size: 10.5px;
   line-height: 1.35;
-  color: #b9c5db;
+  color: rgba(var(--chat-fg), 0.82);
   padding: 2px 4px;
-  border-left: 2px solid rgba(255, 224, 130, 0.35);
+  border-left: 2px solid rgba(var(--chat-accent), 0.4);
 }
 
 .jar-history-item b {
-  color: #aab6cc;
+  color: rgba(var(--chat-fg), 0.68);
   font-weight: 600;
 }
 
@@ -1063,8 +1072,8 @@ body {
 
 .diary-entry {
   padding: 6px 7px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(var(--chat-tint), 0.05);
+  border: 1px solid rgba(var(--chat-tint), 0.12);
   border-radius: 7px;
 }
 
@@ -1072,14 +1081,14 @@ body {
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.4px;
-  color: #a9b8d6;
+  color: rgba(var(--chat-fg), 0.72);
   margin-bottom: 2px;
 }
 
 .diary-entry .diary-line {
   font-size: 11px;
   line-height: 1.4;
-  color: #e4ebf7;
+  color: rgba(var(--chat-fg), 0.94);
   user-select: text;
 }
 
@@ -1119,24 +1128,24 @@ body {
   align-items: flex-start;
   gap: 4px;
   padding: 4px 5px 4px 7px;
-  background: rgba(255, 232, 150, 0.13);
-  border: 1px solid rgba(255, 224, 130, 0.38);
+  background: rgba(var(--chat-accent), 0.16);
+  border: 1px solid rgba(var(--chat-accent), 0.42);
   border-radius: 5px 5px 5px 2px;
-  color: #fff0c4;
+  color: rgb(var(--chat-fg));
   font: 11px/1.35 "Segoe UI", system-ui, sans-serif;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
 .sticky-note.routine {
-  background: rgba(120, 170, 255, 0.16);
-  border-color: rgba(120, 170, 255, 0.45);
-  color: #e4eeff;
+  background: rgba(var(--chat-accent), 0.16);
+  border-color: rgba(var(--chat-accent), 0.45);
+  color: rgba(var(--chat-fg), 0.94);
 }
 
 .sticky-note.loop {
-  background: rgba(158, 206, 106, 0.13);
-  border-color: rgba(158, 206, 106, 0.38);
-  color: #e4f4d2;
+  background: rgba(var(--chat-accent), 0.1);
+  border-color: rgba(var(--chat-accent), 0.3);
+  color: rgb(var(--chat-fg));
 }
 
 .sticky-note .sticky-icon {
@@ -1158,16 +1167,16 @@ body {
   min-width: 18px;
   height: 18px;
   padding: 0 3px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--chat-tint), 0.1);
   color: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(var(--chat-tint), 0.18);
   border-radius: 4px;
   font: 10px/1 "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 .sticky-note button:hover {
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(var(--chat-tint), 0.24);
 }
 
 .sticky-note button.done:hover {
@@ -1186,11 +1195,11 @@ body {
   align-items: center;
   vertical-align: middle;
   margin: 1px 3px 1px 0;
-  color: #ffe6a8;
+  color: rgb(var(--chat-accent));
 }
 
 #chat-messages .msg.user .msg-doodle {
-  color: #dbe9ff;
+  color: rgb(var(--chat-fg));
 }
 
 #chat-messages .msg .msg-time {
@@ -1212,21 +1221,21 @@ body {
   flex: 0 0 auto;
   min-width: 24px;
   padding: 4px 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffe6a8;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-accent));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
   border-radius: 4px;
   font: 13px/1.15 "Segoe UI Symbol", "Segoe UI Emoji", "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
 }
 
 #chat-doodle:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--chat-tint), 0.2);
 }
 
 #chat-doodle.open {
-  background: rgba(120, 170, 255, 0.32);
-  border-color: rgba(120, 170, 255, 0.7);
+  background: rgba(var(--chat-accent), 0.32);
+  border-color: rgba(var(--chat-accent), 0.7);
 }
 
 #doodle-picker {
@@ -1241,8 +1250,8 @@ body {
   padding: 6px;
   max-height: 150px;
   overflow-y: auto;
-  background: rgba(16, 21, 36, 0.985);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(var(--chat-panel), 0.985);
+  border: 1px solid rgba(var(--chat-tint), 0.22);
   border-radius: 8px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
 }
@@ -1256,13 +1265,203 @@ body {
   align-items: center;
   justify-content: center;
   padding: 3px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffe6a8;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(var(--chat-tint), 0.06);
+  color: rgb(var(--chat-accent));
+  border: 1px solid rgba(var(--chat-tint), 0.12);
   border-radius: 6px;
   cursor: pointer;
 }
 
 .doodle-pick:hover {
-  background: rgba(120, 170, 255, 0.3);
+  background: rgba(var(--chat-accent), 0.3);
+}
+
+/* ===========================================================================
+   Decorate chat (theme chips + color wheels), reader player bar, and the
+   2-in-1 ★ sticker/note popup. All colors use the --chat-* variables above so
+   presets and custom colors re-theme the whole panel.
+   =========================================================================== */
+#chat-extras-toggle svg {
+  display: block;
+}
+
+.theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.theme-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid;
+  display: inline-block;
+}
+
+.theme-pickers {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 2px;
+}
+
+.theme-pick {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 10.5px "Segoe UI", system-ui, sans-serif;
+  color: rgba(var(--chat-fg), 0.75);
+}
+
+.theme-pick input[type="color"] {
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(var(--chat-tint), 0.22);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* ---- Read with me: clickable player bar + 5-second skip buttons ---- */
+.reader-player {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
+.reader-bar {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(var(--chat-tint), 0.14);
+  border: 1px solid rgba(var(--chat-tint), 0.16);
+  cursor: pointer;
+  outline: none;
+}
+
+.reader-bar:hover,
+.reader-bar:focus-visible {
+  border-color: rgba(var(--chat-accent), 0.7);
+}
+
+.reader-bar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 5px;
+  background: rgba(var(--chat-accent), 0.75);
+  pointer-events: none;
+}
+
+.reader-bar-knob {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: rgb(var(--chat-accent));
+  border: 2px solid rgb(var(--chat-bg));
+  transform: translateY(-50%);
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.reader-time {
+  flex: 0 0 auto;
+  font: 10px "Segoe UI", system-ui, sans-serif;
+  color: rgba(var(--chat-fg), 0.68);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- ★ 2-in-1 popup: Doodle grid + Sticky note composer ---- */
+#doodle-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 190px;
+}
+
+#doodle-picker.hidden {
+  display: none;
+}
+
+.sticker-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+}
+
+.sticker-tab {
+  flex: 1 1 0;
+  padding: 3px 6px;
+  background: rgba(var(--chat-tint), 0.08);
+  color: rgba(var(--chat-fg), 0.82);
+  border: 1px solid rgba(var(--chat-tint), 0.16);
+  border-radius: 6px;
+  font: 10.5px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.sticker-tab:hover {
+  background: rgba(var(--chat-tint), 0.18);
+}
+
+.sticker-tab.active {
+  background: rgba(var(--chat-accent), 0.34);
+  border-color: rgba(var(--chat-accent), 0.75);
+  color: rgb(var(--chat-fg));
+}
+
+.doodle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 3px;
+}
+
+.doodle-grid.hidden {
+  display: none;
+}
+
+.sticker-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.sticker-note.hidden {
+  display: none;
+}
+
+.sticker-note input {
+  flex: 1 1 100px;
+  min-width: 0;
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  border: 1px solid rgba(var(--chat-tint), 0.2);
+  border-radius: 4px;
+  padding: 5px 6px;
+  font: 12px "Segoe UI", system-ui, sans-serif;
+  outline: none;
+}
+
+.sticker-note input:focus {
+  border-color: rgba(var(--chat-accent), 0.65);
+}
+
+.sticker-note .extras-note {
+  flex: 1 1 100%;
+  margin: 2px 0 0;
 }

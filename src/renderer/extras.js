@@ -2,13 +2,16 @@
 // window. One panel, six small tabs:
 //   Notes     sticky-notes layer (Remind-Me clipboard + open loops + gentle
 //             notes), plus the once-a-day morning / evening check-ins
-//   Rain      "Rain on the window" procedural ambience (./ambience.js)
-//   Desk      Desk Drawer (free prop catalogue), Mochi & Lumi roommates,
-//             message timestamps - preferences that shape the avatar window go
-//             through the preload bridge to the main process
+//   Rain      "Rain on the window" procedural ambience (./ambience.js):
+//             rain / wind / lo-fi radio / café murmur
+//   Cosmetic  Desk Drawer (all OFF by default for a clean desktop), Mochi &
+//             Lumi roommates, Decorate chat (theme presets + color wheels),
+//             message timestamps - avatar/window prefs go through the preload
+//             bridge to the main process; the chat theme is local CSS vars
 //   Study     parallel-play toggle + "Read with me" (chunked TTS reader with
-//             play / pause / prev / next / speed / bookmark)
-//   Doodles   Lily's sketchbook + sticker picker (./doodles.js)
+//             play / pause, rewind/forward 5 s, clickable player bar, bookmark)
+//   Doodles   Lily's sketchbook + sticker/note picker (./doodles.js); "Lily can
+//             send doodles?" is opt-in and OFF by default
 //   Keepsakes Question Jar, replies to her diary, and the "Our Year" keepsake
 //
 // Security notes: all rendering is DOM APIs + textContent (no innerHTML with
@@ -24,9 +27,24 @@ const PREF = {
   routines: 'lily.extras.routines',
   focusAuto: 'lily.extras.focusAuto',
   ambience: 'lily.extras.ambience',
-  readerSpeed: 'lily.extras.readerSpeed',
+  lilyDoodles: 'lily.extras.lilyDoodles',
+  chatTheme: 'lily.chat.theme',
   deskFallback: 'lily.extras.deskFallback',
 };
+
+// "Decorate chat" presets. The default blue/black is always first; custom
+// colors from the color wheels are saved separately (localStorage).
+const THEME_PRESETS = [
+  { id: 'default', name: 'Default', bg: '#0c101c', accent: '#78aaff' },
+  { id: 'midnight', name: 'Midnight purple', bg: '#150f26', accent: '#b088ff' },
+  { id: 'forest', name: 'Forest', bg: '#0c1812', accent: '#7fd6a4' },
+  { id: 'rose', name: 'Rosé', bg: '#24121a', accent: '#ff8fb8' },
+  { id: 'amber', name: 'Amber', bg: '#1d150a', accent: '#ffb75e' },
+  { id: 'mint', name: 'Mint', bg: '#0b1a1b', accent: '#6fe3d2' },
+  { id: 'ocean', name: 'Deep ocean', bg: '#071726', accent: '#5cc8ff' },
+  { id: 'mono', name: 'Mono', bg: '#101114', accent: '#cfd3dc' },
+];
+const DEFAULT_THEME = { bg: THEME_PRESETS[0].bg, accent: THEME_PRESETS[0].accent };
 
 const GENTLE_LINES = [
   'you did good today.',
@@ -94,6 +112,11 @@ export function initExtras(api) {
   const deskPropsEl = $('desk-props');
   const deskPetsEl = $('extras-tab-desk');
   const timestampsToggleEl = $('timestamps-toggle');
+  const themePresetsEl = $('theme-presets');
+  const themeBgEl = $('theme-bg');
+  const themeAccentEl = $('theme-accent');
+  const themeResetBtn = $('theme-reset');
+  const themeStatusEl = $('theme-status');
   const parallelPlayToggle = $('parallel-play-toggle');
   const readerPickBtn = $('reader-pick');
   const readerFileInput = $('reader-file-input');
@@ -102,8 +125,10 @@ export function initExtras(api) {
   const readerPlayBtn = $('reader-play');
   const readerNextBtn = $('reader-next');
   const readerProgressEl = $('reader-progress');
-  const readerSpeedEl = $('reader-speed');
-  const readerSpeedLabelEl = $('reader-speed-label');
+  const readerBarEl = $('reader-bar');
+  const readerBarFillEl = $('reader-bar-fill');
+  const readerBarKnobEl = $('reader-bar-knob');
+  const readerTimeEl = $('reader-time');
   const readerTextEl = $('reader-text');
   const readerChatBtn = $('reader-chat');
   const readerClearBtn = $('reader-clear');
@@ -111,6 +136,7 @@ export function initExtras(api) {
   const sketchbookNewBtn = $('sketchbook-new');
   const sketchbookPickerBtn = $('sketchbook-picker-btn');
   const sketchbookListEl = $('sketchbook-list');
+  const lilyDoodlesToggleEl = $('lily-doodles-toggle');
   const jarQuestionEl = $('jar-question');
   const jarAnswerEl = $('jar-answer');
   const jarSaveBtn = $('jar-save');
@@ -411,7 +437,9 @@ export function initExtras(api) {
   function restoreAmbience() {
     let saved = null;
     try { saved = JSON.parse(storeGet(PREF.ambience) || 'null'); } catch (e) { saved = null; }
-    if (!saved || typeof saved !== 'object') return;
+    // Only restore v2 saves (rain/wind/lofi/cafe); old v1 saves used the retired
+    // fire/hum layer names and are ignored so defaults apply cleanly.
+    if (!saved || typeof saved !== 'object' || saved.version !== 2) return;
     const vol = Math.max(0, Math.min(1, Number(saved.volume)));
     if (Number.isFinite(vol)) ambience.setVolume(vol);
     const mix = saved.mix && typeof saved.mix === 'object' ? saved.mix : null;
@@ -532,13 +560,104 @@ export function initExtras(api) {
   window.addEventListener('keydown', resumeAmbienceOnce, { once: true });
 
   // =========================================================================
-  // Desk: Desk Drawer props, Mochi & Lumi roommates, timestamps
+  // Cosmetic: Desk Drawer props, Mochi & Lumi roommates, Decorate chat, timestamps
   // =========================================================================
   const deskPrefs = {
-    deskProps: ['lamp', 'mug'],
+    // Clean desktop by default (just Lily) - props/pets are opt-in here.
+    deskProps: [],
     pets: { mochi: false, lumi: false },
     parallelPlay: true,
   };
+
+  // --- Decorate chat: theme presets + background/accent color wheels ---------
+  function hexToRgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return null;
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function rgbToHex(rgb) {
+    return '#' + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  }
+  function relLuminance(rgb) {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+  }
+  let chatTheme = { ...DEFAULT_THEME };
+
+  function applyChatTheme(theme) {
+    const bg = hexToRgb(theme && theme.bg) || hexToRgb(DEFAULT_THEME.bg);
+    const accent = hexToRgb(theme && theme.accent) || hexToRgb(DEFAULT_THEME.accent);
+    const light = relLuminance(bg) > 0.42;
+    const fg = light ? [22, 26, 36] : [232, 236, 245];
+    const tint = light ? [0, 0, 0] : [255, 255, 255];
+    const chatEl = document.getElementById('chat');
+    if (chatEl) {
+      chatEl.style.setProperty('--chat-bg', bg.join(', '));
+      chatEl.style.setProperty('--chat-panel', bg.join(', '));
+      chatEl.style.setProperty('--chat-accent', accent.join(', '));
+      chatEl.style.setProperty('--chat-fg', fg.join(', '));
+      chatEl.style.setProperty('--chat-tint', tint.join(', '));
+    }
+    if (themeBgEl) themeBgEl.value = rgbToHex(bg);
+    if (themeAccentEl) themeAccentEl.value = rgbToHex(accent);
+  }
+
+  function syncThemeUi() {
+    if (!themePresetsEl) return;
+    for (const btn of themePresetsEl.querySelectorAll('button')) {
+      const p = THEME_PRESETS.find((x) => x.id === btn.dataset.theme);
+      const on = !!p && p.bg.toLowerCase() === String(chatTheme.bg).toLowerCase() && p.accent.toLowerCase() === String(chatTheme.accent).toLowerCase();
+      btn.classList.toggle('active', on);
+    }
+  }
+
+  function saveTheme(theme, note) {
+    chatTheme = {
+      bg: hexToRgb(theme && theme.bg) ? String(theme.bg).toLowerCase() : DEFAULT_THEME.bg,
+      accent: hexToRgb(theme && theme.accent) ? String(theme.accent).toLowerCase() : DEFAULT_THEME.accent,
+    };
+    storeSet(PREF.chatTheme, JSON.stringify(chatTheme));
+    applyChatTheme(chatTheme);
+    syncThemeUi();
+    if (note && themeStatusEl) {
+      themeStatusEl.textContent = note;
+      setTimeout(() => { if (themeStatusEl) themeStatusEl.textContent = ''; }, 1800);
+    }
+  }
+
+  function loadTheme() {
+    try {
+      const saved = JSON.parse(storeGet(PREF.chatTheme) || 'null');
+      if (saved && hexToRgb(saved.bg) && hexToRgb(saved.accent)) chatTheme = { bg: saved.bg, accent: saved.accent };
+    } catch (e) { /* default theme */ }
+    applyChatTheme(chatTheme);
+  }
+
+  function buildThemeUi() {
+    if (themePresetsEl) {
+      themePresetsEl.textContent = '';
+      for (const p of THEME_PRESETS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'extras-chip theme-chip';
+        b.dataset.theme = p.id;
+        b.title = p.name;
+        const dot = document.createElement('span');
+        dot.className = 'theme-dot';
+        dot.style.background = p.bg;
+        dot.style.borderColor = p.accent;
+        b.appendChild(dot);
+        b.appendChild(document.createTextNode(p.name));
+        b.addEventListener('click', () => saveTheme({ bg: p.bg, accent: p.accent }, 'Theme: ' + p.name));
+        themePresetsEl.appendChild(b);
+      }
+    }
+    if (themeBgEl) themeBgEl.addEventListener('input', () => saveTheme({ bg: themeBgEl.value, accent: themeAccentEl ? themeAccentEl.value : chatTheme.accent }));
+    if (themeAccentEl) themeAccentEl.addEventListener('input', () => saveTheme({ bg: themeBgEl ? themeBgEl.value : chatTheme.bg, accent: themeAccentEl.value }));
+    if (themeResetBtn) themeResetBtn.addEventListener('click', () => saveTheme({ ...DEFAULT_THEME }, 'Back to default blue/black.'));
+    syncThemeUi();
+  }
 
   function propInputs() {
     return deskPropsEl ? Array.from(deskPropsEl.querySelectorAll('input[data-prop]')) : [];
@@ -605,25 +724,27 @@ export function initExtras(api) {
   }
 
   // =========================================================================
-  // Study: Read with me (chunked TTS reader with bookmark + speed controls)
+  // Study: Read with me (chunked TTS reader, 1.0x, clickable player bar,
+  // rewind/forward 5 seconds, bookmark)
   // =========================================================================
   const reader = {
     doc: null,       // { name, kind, label, text, chunks: [] }
     index: 0,
-    speed: 1,
     playing: false,
     runId: 0,
     sources: new Set(),
     waitTimer: null,
     finished: false,
     loaded: false,
+    // timeline (seconds): actual durations are recorded as each chunk is
+    // decoded; chunks not read yet are estimated from their text length.
+    durations: new Map(),
+    playStartedAt: 0,
+    playDuration: 0,
+    uiTimer: null,
   };
-
-  function clampSpeed(v) {
-    const n = Number(v);
-    if (!Number.isFinite(n)) return 1;
-    return Math.max(0.75, Math.min(1.5, n));
-  }
+  const READER_RATE = 16; // chars per second (estimate before a chunk is heard)
+  const READER_SKIP_SEC = 5;
 
   function chunkText(raw) {
     const clean = String(raw || '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -658,12 +779,89 @@ export function initExtras(api) {
     if (readerStatusEl) readerStatusEl.textContent = String(text || '');
   }
 
-  function updateReaderUi() {
+  function chunkDuration(i) {
+    if (!reader.doc) return 0;
+    const known = reader.durations.get(i);
+    if (Number.isFinite(known) && known > 0) return known;
+    return Math.max(1.2, String(reader.doc.chunks[i] || '').length / READER_RATE);
+  }
+
+  // Cumulative start time for every chunk + total estimated duration.
+  function readerTimeline() {
+    const starts = [];
+    let total = 0;
+    const n = reader.doc ? reader.doc.chunks.length : 0;
+    for (let i = 0; i < n; i++) {
+      starts.push(total);
+      total += chunkDuration(i);
+    }
+    return { starts, total: Math.max(total, 0.001) };
+  }
+
+  function chunkAtTime(t) {
+    const { starts, total } = readerTimeline();
+    const clamped = Math.max(0, Math.min(total - 0.001, t));
+    let idx = 0;
+    for (let i = 0; i < starts.length; i++) {
+      if (starts[i] <= clamped) idx = i; else break;
+    }
+    return idx;
+  }
+
+  // Current position in "audio time" (seconds) for the player bar.
+  function currentReaderTime() {
+    if (!reader.doc || !reader.doc.chunks.length) return 0;
+    const { starts, total } = readerTimeline();
+    const i = Math.max(0, Math.min(reader.doc.chunks.length - 1, reader.index));
+    let t = starts[i] || 0;
+    if (reader.playing) {
+      const ctx = api.getAudioContext ? api.getAudioContext() : null;
+      if (ctx) {
+        const elapsed = Math.max(0, ctx.currentTime - reader.playStartedAt);
+        t += Math.min(reader.playDuration || chunkDuration(i), elapsed);
+      }
+    } else if (reader.finished) {
+      t = total;
+    }
+    return Math.max(0, Math.min(total, t));
+  }
+
+  function fmtReaderTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function updateReaderProgressUi() {
     const hasDoc = !!(reader.doc && reader.doc.chunks && reader.doc.chunks.length);
-    if (readerDocNameEl) readerDocNameEl.textContent = hasDoc ? reader.doc.name : 'nothing loaded';
+    const { total } = hasDoc ? readerTimeline() : { total: 1 };
+    const cur = hasDoc ? currentReaderTime() : 0;
+    const pct = hasDoc ? Math.max(0, Math.min(100, (cur / total) * 100)) : 0;
     if (readerProgressEl) {
       readerProgressEl.textContent = hasDoc ? (reader.index + 1) + ' / ' + reader.doc.chunks.length : '0 / 0';
     }
+    if (readerBarFillEl) readerBarFillEl.style.width = pct + '%';
+    if (readerBarKnobEl) readerBarKnobEl.style.left = pct + '%';
+    if (readerTimeEl) readerTimeEl.textContent = hasDoc ? fmtReaderTime(cur) + ' / ' + fmtReaderTime(total) : '0:00 / 0:00';
+    if (readerBarEl) readerBarEl.setAttribute('aria-valuemin', '0');
+    if (readerBarEl && hasDoc) {
+      readerBarEl.setAttribute('aria-valuemax', String(Math.round(total)));
+      readerBarEl.setAttribute('aria-valuenow', String(Math.round(cur)));
+      readerBarEl.setAttribute('aria-valuetext', fmtReaderTime(cur) + ' of ' + fmtReaderTime(total));
+    }
+  }
+
+  function startReaderUiTimer() {
+    stopReaderUiTimer();
+    reader.uiTimer = setInterval(updateReaderProgressUi, 250);
+  }
+
+  function stopReaderUiTimer() {
+    if (reader.uiTimer) { clearInterval(reader.uiTimer); reader.uiTimer = null; }
+  }
+
+  function updateReaderUi() {
+    const hasDoc = !!(reader.doc && reader.doc.chunks && reader.doc.chunks.length);
+    if (readerDocNameEl) readerDocNameEl.textContent = hasDoc ? reader.doc.name : 'nothing loaded';
     if (readerPlayBtn) {
       readerPlayBtn.textContent = reader.playing ? '⏸' : '▶';
       readerPlayBtn.classList.toggle('playing', reader.playing);
@@ -672,19 +870,17 @@ export function initExtras(api) {
     for (const btn of [readerPrevBtn, readerPlayBtn, readerNextBtn, readerChatBtn]) {
       if (btn) btn.disabled = !hasDoc;
     }
-    if (readerPrevBtn) readerPrevBtn.disabled = !hasDoc || reader.index <= 0;
-    if (readerNextBtn) readerNextBtn.disabled = !hasDoc || reader.index >= reader.doc.chunks.length - 1;
     if (readerClearBtn) readerClearBtn.disabled = !hasDoc && !reader.loaded;
-    if (readerSpeedLabelEl) readerSpeedLabelEl.textContent = reader.speed.toFixed(2).replace(/0$/, '') + '×';
-    if (readerSpeedEl && document.activeElement !== readerSpeedEl) readerSpeedEl.value = String(Math.round(reader.speed * 100));
     if (readerTextEl) {
       if (hasDoc) readerTextEl.textContent = reader.doc.chunks[reader.index];
-      else readerTextEl.textContent = 'Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Your place is bookmarked.';
+      else readerTextEl.textContent = 'Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Click the bar to jump anywhere, ⏪ / ⏩ to skip 5 seconds. Your place is bookmarked.';
     }
+    updateReaderProgressUi();
   }
 
   function stopReaderAudio() {
     reader.runId += 1;
+    stopReaderUiTimer();
     if (reader.waitTimer) { clearTimeout(reader.waitTimer); reader.waitTimer = null; }
     for (const source of reader.sources) {
       try { source.onended = null; source.stop(); } catch (e) {}
@@ -745,7 +941,6 @@ export function initExtras(api) {
     stopReaderAudio();
     try { if (ctx.state === 'suspended') await ctx.resume(); } catch (e) {}
     const runId = reader.runId;
-    const rate = clampSpeed(reader.speed);
     const engineInfo = api.getEngineInfo ? api.getEngineInfo() : null;
     reader.playing = true;
     reader.finished = false;
@@ -787,20 +982,24 @@ export function initExtras(api) {
         }
         if (runId !== reader.runId) return;
         if (!buffer || !buffer.duration) { i += 1; continue; }
+        // Remember the real duration so the player bar becomes accurate.
+        reader.durations.set(i, buffer.duration);
         const now = ctx.currentTime;
         const startAt = nextStart > now + 0.02 ? nextStart : now + 0.03;
         const source = ctx.createBufferSource();
         source.buffer = buffer;
-        source.playbackRate.value = rate;
         source.connect(ctx.destination);
         source.onended = () => { reader.sources.delete(source); try { source.disconnect(); } catch (e) {} };
         reader.sources.add(source);
         source.start(startAt);
-        nextStart = startAt + buffer.duration / rate;
+        nextStart = startAt + buffer.duration;
+        reader.playStartedAt = startAt;
+        reader.playDuration = buffer.duration;
         if (!speakingStarted) {
           speakingStarted = true;
           if (api.setReaderSpeaking) api.setReaderSpeaking(true);
           setReaderStatus('');
+          startReaderUiTimer();
         }
         // The chunk on screen / in the bookmark is the one now sounding.
         if (i !== reader.index) { reader.index = i; saveBookmark(); }
@@ -813,6 +1012,8 @@ export function initExtras(api) {
         i += 1;
         if (i < reader.doc.chunks.length) {
           reader.index = i;
+          reader.playStartedAt = ctx.currentTime;
+          reader.playDuration = 0;
           saveBookmark();
           updateReaderUi();
         }
@@ -820,9 +1021,10 @@ export function initExtras(api) {
       if (runId === reader.runId) {
         reader.playing = false;
         reader.finished = true;
+        stopReaderUiTimer();
         if (api.setReaderSpeaking) api.setReaderSpeaking(false);
         updateReaderUi();
-        setReaderStatus('Finished. Press ⏮ to go back, or "Chat about this".');
+        setReaderStatus('Finished. Click the bar or ⏪ to hear any part again, or "Chat about this".');
       }
     } catch (e) {
       if (runId === reader.runId) {
@@ -838,26 +1040,33 @@ export function initExtras(api) {
     startReader();
   }
 
-  function stepReader(delta) {
+  // Jump to a position in "audio time" (seconds). Keeps playing if it was
+  // playing; after the document finished, seeking (bar click / 5-second skip)
+  // starts reading again from that spot so any part can be re-read.
+  function seekReaderToTime(t, options = {}) {
     if (!reader.doc || !reader.doc.chunks.length) return;
-    const wasPlaying = pauseReader();
-    setReaderChunk(reader.index + delta, { save: true });
-    if (reader.playing === false) reader.finished = false;
-    if (wasPlaying) startReader();
+    const { total } = readerTimeline();
+    const target = Math.max(0, Math.min(Math.max(0, total - 0.05), t));
+    const idx = chunkAtTime(target);
+    const wasPlaying = reader.playing;
+    const wasFinished = reader.finished;
+    pauseReader();
+    reader.finished = false;
+    setReaderChunk(idx, { save: true });
+    if (wasPlaying || (options.playIfFinished && wasFinished)) startReader();
   }
 
-  function setReaderSpeed(next) {
-    const speed = clampSpeed(next);
-    if (speed === reader.speed) return;
-    reader.speed = speed;
-    storeSet(PREF.readerSpeed, String(speed));
-    if (reader.playing) {
-      // Restart the current chunk at the new speed so the change is audible now.
-      pauseReader();
-      startReader();
-    } else {
-      updateReaderUi();
-    }
+  function skipReader(deltaSec) {
+    if (!reader.doc || !reader.doc.chunks.length) return;
+    seekReaderToTime(currentReaderTime() + deltaSec, { playIfFinished: true });
+  }
+
+  function readerTimeFromPointer(e) {
+    if (!readerBarEl) return 0;
+    const rect = readerBarEl.getBoundingClientRect();
+    if (!rect.width) return 0;
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    return frac * readerTimeline().total;
   }
 
   async function loadReadingDocFromServer() {
@@ -868,6 +1077,7 @@ export function initExtras(api) {
         const chunks = chunkText(rd.text);
         if (chunks.length) {
           reader.doc = { name: rd.name || 'Untitled', kind: 'text', label: 'document', text: rd.text, chunks };
+          reader.durations = new Map();
           reader.index = Math.max(0, Math.min(chunks.length - 1, Number(rd.chunkIndex) || 0));
           reader.loaded = true;
           if (Number(rd.chunkCount) !== chunks.length) {
@@ -913,6 +1123,7 @@ export function initExtras(api) {
     const chunks = chunkText(text);
     if (!chunks.length) { setReaderStatus('That document had no readable text.'); return; }
     reader.doc = { name: String(att.name || file.name || 'Untitled'), kind: String(att.kind || 'text'), label: String(att.label || 'document'), text, chunks };
+    reader.durations = new Map();
     reader.index = 0;
     reader.loaded = true;
     reader.finished = false;
@@ -925,10 +1136,12 @@ export function initExtras(api) {
 
   function clearReader() {
     pauseReader();
+    stopReaderUiTimer();
     reader.doc = null;
     reader.index = 0;
     reader.loaded = false;
     reader.finished = false;
+    reader.durations = new Map();
     updateReaderUi();
     setReaderStatus('');
     apiPost('/api/reading', { clear: true }).catch(() => {});
@@ -961,16 +1174,22 @@ export function initExtras(api) {
     });
   }
   if (readerPlayBtn) readerPlayBtn.addEventListener('click', toggleReaderPlay);
-  if (readerPrevBtn) readerPrevBtn.addEventListener('click', () => stepReader(-1));
-  if (readerNextBtn) readerNextBtn.addEventListener('click', () => stepReader(1));
+  if (readerPrevBtn) readerPrevBtn.addEventListener('click', () => skipReader(-READER_SKIP_SEC));
+  if (readerNextBtn) readerNextBtn.addEventListener('click', () => skipReader(READER_SKIP_SEC));
   if (readerChatBtn) readerChatBtn.addEventListener('click', readerChatAbout);
   if (readerClearBtn) readerClearBtn.addEventListener('click', clearReader);
-  if (readerSpeedEl) {
-    reader.speed = clampSpeed(storeGet(PREF.readerSpeed) || 1);
-    readerSpeedEl.addEventListener('input', () => setReaderSpeed(Number(readerSpeedEl.value) / 100));
-    readerSpeedEl.addEventListener('change', () => setReaderSpeed(Number(readerSpeedEl.value) / 100));
-  } else {
-    reader.speed = clampSpeed(storeGet(PREF.readerSpeed) || 1);
+  if (readerBarEl) {
+    // Click anywhere on the player bar to jump there (like a video timeline).
+    readerBarEl.addEventListener('click', (e) => {
+      if (!reader.doc || !reader.doc.chunks.length) return;
+      seekReaderToTime(readerTimeFromPointer(e), { playIfFinished: true });
+    });
+    readerBarEl.addEventListener('keydown', (e) => {
+      if (!reader.doc || !reader.doc.chunks.length) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); skipReader(-READER_SKIP_SEC); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); skipReader(READER_SKIP_SEC); }
+      else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleReaderPlay(); }
+    });
   }
 
   // =========================================================================
@@ -987,6 +1206,21 @@ export function initExtras(api) {
     }
   }
 
+  async function pinStickerNote(text) {
+    try {
+      const notes = [text].concat(notesState.clipboard).slice(0, 100);
+      await apiPost('/api/clipboard', { notes });
+      await refreshNotes();
+      api.showStatus('Sticky note pinned.', { info: true, clearAfter: 2200 });
+      return true;
+    } catch (e) {
+      api.showStatus('Could not pin note: ' + errText(e), { info: true, clearAfter: 4000 });
+      return false;
+    }
+  }
+
+  // 2-in-1 composer popup (the ★ button beside +): doodle stickers OR a quick
+  // sticky note, so we don't spend two buttons of space in the input row.
   function openDoodlePicker() {
     if (!doodlePickerEl) return;
     setPanelOpen(false);
@@ -997,23 +1231,70 @@ export function initExtras(api) {
       chatDoodleBtn.classList.toggle('open', open);
       chatDoodleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-    if (open) {
-      doodlePickerEl.textContent = '';
-      for (const [id, label] of DOODLES) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'doodle-pick';
-        b.title = 'Send ' + label;
-        b.setAttribute('aria-label', 'Send doodle: ' + label);
-        const svg = createDoodleSvg(id, { size: 26, title: label });
-        if (svg) b.appendChild(svg);
-        b.addEventListener('click', () => {
-          closeDoodlePicker();
-          if (api.sendMessage) api.sendMessage('[doodle:' + id + ']');
-        });
-        doodlePickerEl.appendChild(b);
-      }
+    if (!open) return;
+    doodlePickerEl.textContent = '';
+
+    const tabs = document.createElement('div');
+    tabs.className = 'sticker-tabs';
+    const tabDoodle = makeBtn('Doodle', 'sticker-tab active', 'Send a doodle sticker');
+    const tabNote = makeBtn('Sticky note', 'sticker-tab', 'Pin a sticky note above the chat');
+    tabs.appendChild(tabDoodle);
+    tabs.appendChild(tabNote);
+
+    const grid = document.createElement('div');
+    grid.className = 'doodle-grid';
+    for (const [id, label] of DOODLES) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'doodle-pick';
+      b.title = 'Send ' + label;
+      b.setAttribute('aria-label', 'Send doodle: ' + label);
+      const svg = createDoodleSvg(id, { size: 26, title: label });
+      if (svg) b.appendChild(svg);
+      b.addEventListener('click', () => {
+        closeDoodlePicker();
+        if (api.sendMessage) api.sendMessage('[doodle:' + id + ']');
+      });
+      grid.appendChild(b);
     }
+
+    const notePane = document.createElement('div');
+    notePane.className = 'sticker-note hidden';
+    const noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.maxLength = 200;
+    noteInput.placeholder = 'Write a sticky note…';
+    noteInput.setAttribute('aria-label', 'Sticky note text');
+    const noteAdd = makeBtn('Pin note', 'extras-btn', 'Pin this note above the chat');
+    const noteHint = document.createElement('div');
+    noteHint.className = 'extras-note';
+    noteHint.textContent = 'Pins a note on the sticky-notes layer above the chat (same as the Notes tab).';
+    notePane.appendChild(noteInput);
+    notePane.appendChild(noteAdd);
+    notePane.appendChild(noteHint);
+    const addNote = async () => {
+      const text = noteInput.value.trim();
+      if (!text) { noteInput.focus(); return; }
+      if (await pinStickerNote(text)) { noteInput.value = ''; closeDoodlePicker(); }
+    };
+    noteAdd.addEventListener('click', addNote);
+    noteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addNote(); } });
+
+    const showMode = (mode) => {
+      const isNote = mode === 'note';
+      tabDoodle.classList.toggle('active', !isNote);
+      tabNote.classList.toggle('active', isNote);
+      grid.classList.toggle('hidden', isNote);
+      notePane.classList.toggle('hidden', !isNote);
+      if (isNote) setTimeout(() => { try { noteInput.focus(); } catch (e) {} }, 0);
+    };
+    tabDoodle.addEventListener('click', () => showMode('doodle'));
+    tabNote.addEventListener('click', () => showMode('note'));
+
+    doodlePickerEl.appendChild(tabs);
+    doodlePickerEl.appendChild(grid);
+    doodlePickerEl.appendChild(notePane);
+    showMode('doodle');
   }
 
   if (chatDoodleBtn) {
@@ -1027,6 +1308,19 @@ export function initExtras(api) {
     sketchbookPickerBtn.addEventListener('click', () => {
       setPanelOpen(false);
       openDoodlePicker();
+    });
+  }
+  if (lilyDoodlesToggleEl) {
+    // Opt-in: OFF by default so Lily's replies stay plain text unless asked.
+    lilyDoodlesToggleEl.checked = storeGet(PREF.lilyDoodles) === '1';
+    lilyDoodlesToggleEl.addEventListener('change', () => {
+      storeSet(PREF.lilyDoodles, lilyDoodlesToggleEl.checked ? '1' : '0');
+      api.showStatus(
+        lilyDoodlesToggleEl.checked
+          ? 'Lily can send doodles in her replies now.'
+          : 'Lily will keep her replies to plain text.',
+        { info: true, clearAfter: 2800 }
+      );
     });
   }
 
@@ -1225,6 +1519,8 @@ export function initExtras(api) {
   // =========================================================================
   // Boot
   // =========================================================================
+  loadTheme();
+  buildThemeUi();
   buildAmbienceUi();
   restoreAmbience();
   syncAmbienceUi();
@@ -1246,5 +1542,8 @@ export function initExtras(api) {
     pauseReader,
     stopReader() { reader.playing = false; stopReaderAudio(); updateReaderUi(); },
     refreshActiveTab() { activateTab(activeTab); },
+    // Used by chat.js: only send doodleReplies:true to the backend when the
+    // user turned on "Lily can send doodles?" (default OFF).
+    lilyDoodlesEnabled: () => storeGet(PREF.lilyDoodles) === '1',
   };
 }

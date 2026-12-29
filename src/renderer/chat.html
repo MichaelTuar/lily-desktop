@@ -16,7 +16,7 @@
         <select id="chat-model" title="Model"></select>
         <div id="chat-header-buttons">
           <button id="chat-settings-toggle" type="button" title="Mic &amp; chat settings" aria-label="Mic and chat settings" aria-expanded="false">⚙</button>
-          <button id="chat-extras-toggle" type="button" title="Lily's extras — notes, rain, desk, study, doodles, keepsakes" aria-label="Lily's extras" aria-expanded="false">✨</button>
+          <button id="chat-extras-toggle" type="button" title="Lily's extras — notes, rain, cosmetic, study, doodles, keepsakes" aria-label="Lily's extras" aria-expanded="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 10h17" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="14.7" r="1.6" fill="currentColor"/></svg></button>
         </div>
       </div>
     </div>
@@ -63,14 +63,14 @@
       <div id="tts-engine-status" class="settings-note"></div>
     </div>
 
-    <!-- Lily's extras: everything new lives here (opened by the ✨ button
-         right under the gear), never in the right-click menu. Tabs: Notes /
-         Rain / Desk / Study / Doodles / Keepsakes. -->
+    <!-- Lily's extras: everything new lives here (opened by the keepsake-drawer
+         button right under the gear), never in the right-click menu. Tabs:
+         Notes / Rain / Cosmetic / Study / Doodles / Keepsakes. -->
     <div id="extras-panel" class="hidden" role="dialog" aria-label="Lily's extras">
       <div id="extras-tabs" role="tablist" aria-label="Extras sections">
         <button type="button" class="extras-tab active" data-tab="notes" role="tab" aria-selected="true">Notes</button>
         <button type="button" class="extras-tab" data-tab="ambience" role="tab" aria-selected="false">Rain</button>
-        <button type="button" class="extras-tab" data-tab="desk" role="tab" aria-selected="false">Desk</button>
+        <button type="button" class="extras-tab" data-tab="desk" role="tab" aria-selected="false">Cosmetic</button>
         <button type="button" class="extras-tab" data-tab="study" role="tab" aria-selected="false">Study</button>
         <button type="button" class="extras-tab" data-tab="doodles" role="tab" aria-selected="false">Doodles</button>
         <button type="button" class="extras-tab" data-tab="keepsakes" role="tab" aria-selected="false">Keep</button>
@@ -106,13 +106,13 @@
             <input type="checkbox" id="ambience-focus-auto" checked />
             <span><b>Focus rain</b><small>Start the rain mix when Focus Mode starts, stop it when the timer stops.</small></span>
           </label>
-          <div class="extras-note">Synthesized live - no files, no downloads. The Hangout rooms use the same trick for their own ambience.</div>
+          <div class="extras-note">Everything is synthesized live in the browser - rain, wind, a tiny lo-fi radio track and café chatter (no files, no downloads).</div>
         </section>
 
-        <!-- ---------------- Desk: Desk Drawer + roommates + timestamps ----- -->
+        <!-- ---------------- Cosmetic: Desk Drawer + roommates + chat theme + timestamps ----- -->
         <section id="extras-tab-desk" class="extras-panel-section hidden">
-          <div class="extras-title">Desk Drawer <span class="extras-free">free · no shop</span></div>
-          <div class="extras-note">A little catalogue of things for Lily's side of the window. Toggle what you like - empty is fine, the default is just the lamp and the mug.</div>
+          <div class="extras-title">Cosmetic — Desk Drawer <span class="extras-free">free · no shop</span></div>
+          <div class="extras-note">Optional looks for Lily's window. Everything starts OFF for a clean desktop (just Lily — no clutter while orbiting); turn on only what you like.</div>
           <div id="desk-props" class="extras-checklist">
             <label class="extras-check"><input type="checkbox" data-prop="lamp" /><span><b>Desk lamp</b><small>Warm little lamp - click it in her window to cycle the lighting.</small></span></label>
             <label class="extras-check"><input type="checkbox" data-prop="mug" /><span><b>Coffee mug</b><small>Steams when you send a message.</small></span></label>
@@ -127,6 +127,17 @@
             <label class="extras-check"><input type="checkbox" data-pet="lumi" /><span><b>Lumi</b><small>Drifts around near her shoulder and glows when she's happy.</small></span></label>
           </div>
           <div class="extras-note">Tap a pet in her window for a tiny reaction. Picking them up and setting them down is a someday thing.</div>
+          <div class="extras-title">Decorate chat</div>
+          <div id="theme-presets" class="extras-chips"></div>
+          <div class="theme-pickers">
+            <label class="theme-pick"><span>Chat background</span><input type="color" id="theme-bg" value="#0c101c" /></label>
+            <label class="theme-pick"><span>Accent color</span><input type="color" id="theme-accent" value="#78aaff" /></label>
+          </div>
+          <div class="extras-row">
+            <button type="button" id="theme-reset" class="extras-btn">Reset to default</button>
+            <span id="theme-status" class="extras-doc-name"></span>
+          </div>
+          <div class="extras-note">Pick a preset or dial in your own background + accent with the color wheels. The default blue/black is always saved as "Default".</div>
           <div class="extras-title">Chat</div>
           <label class="extras-check"><input type="checkbox" id="timestamps-toggle" checked /><span><b>Show message timestamps</b><small>Small time under each chat bubble (desktop chat).</small></span></label>
         </section>
@@ -145,13 +156,19 @@
             <span id="reader-doc-name" class="extras-doc-name">nothing loaded</span>
           </div>
           <div id="reader-controls" class="reader-controls">
-            <button type="button" id="reader-prev" title="Previous chunk">⏮</button>
+            <button type="button" id="reader-prev" title="Rewind 5 seconds" aria-label="Rewind 5 seconds">⏪</button>
             <button type="button" id="reader-play" title="Play / pause">▶</button>
-            <button type="button" id="reader-next" title="Next chunk">⏭</button>
+            <button type="button" id="reader-next" title="Forward 5 seconds" aria-label="Forward 5 seconds">⏩</button>
             <span id="reader-progress">0 / 0</span>
           </div>
-          <label class="extras-slider-row"><span>Speed <b id="reader-speed-label">1.0×</b></span><input type="range" id="reader-speed" min="75" max="150" step="5" value="100" /></label>
-          <div id="reader-text" class="reader-text">Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Your place is bookmarked.</div>
+          <div id="reader-player" class="reader-player">
+            <div id="reader-bar" class="reader-bar" role="slider" tabindex="0" aria-label="Reading position" title="Click anywhere to jump there (or use ⏪ / ⏩ for 5 seconds)">
+              <div id="reader-bar-fill" class="reader-bar-fill"></div>
+              <div id="reader-bar-knob" class="reader-bar-knob"></div>
+            </div>
+            <div id="reader-time" class="reader-time">0:00 / 0:00</div>
+          </div>
+          <div id="reader-text" class="reader-text">Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Click the bar to jump anywhere, ⏪ / ⏩ to skip 5 seconds. Your place is bookmarked.</div>
           <div class="extras-row">
             <button type="button" id="reader-chat" class="extras-btn" disabled>Chat about this</button>
             <button type="button" id="reader-clear" class="extras-btn">Unload</button>
@@ -162,12 +179,16 @@
         <!-- ---------------- Doodles: sketchbook ---------------------------- -->
         <section id="extras-tab-doodles" class="extras-panel-section hidden">
           <div class="extras-title">Lily's sketchbook</div>
+          <label class="extras-check">
+            <input type="checkbox" id="lily-doodles-toggle" />
+            <span><b>Lily can send doodles?</b><small>Off by default. On: Lily may add a little hand-drawn sticker to replies that call for it. You can always send doodles yourself with the ★ button beside +.</small></span>
+          </label>
           <div class="extras-row">
             <button type="button" id="sketchbook-new" class="extras-btn">New doodle</button>
             <button type="button" id="sketchbook-picker-btn" class="extras-btn">Send one…</button>
           </div>
           <div id="sketchbook-list" class="sketchbook-list"></div>
-          <div class="extras-note">Doodles are drawn live (no images saved). Click any sketch to send it as a sticker, or use the ✎ button beside + at the bottom of chat. Lily can doodle back when a reply calls for it.</div>
+          <div class="extras-note">Doodles are drawn live (no images saved). Click any sketch to send it as a sticker, or use the ★ button beside + at the bottom of chat (doodle or sticky note, 2-in-1).</div>
         </section>
 
         <!-- ---------------- Keepsakes: Question Jar + diary reply + Our Year -->
@@ -212,10 +233,10 @@
     <div id="chat-messages"></div>
     <div id="chat-status" class="hidden"></div>
     <div id="chat-attachments" class="hidden" aria-label="Attached files"></div>
-    <div id="doodle-picker" class="hidden" aria-label="Send a doodle"></div>
+    <div id="doodle-picker" class="hidden" aria-label="Doodle sticker or sticky note"></div>
     <div id="chat-input-row">
       <button id="chat-attach" type="button" title="Attach a file for Lily to read (text, PDF, Word .docx, image…)" aria-label="Attach file">+</button>
-      <button id="chat-doodle" type="button" title="Send a doodle sticker" aria-label="Send a doodle">✎</button>
+      <button id="chat-doodle" type="button" title="Doodle sticker or sticky note" aria-label="Doodle or sticky note">★</button>
       <input id="chat-input" placeholder="Say something…" autocomplete="off" />
       <button id="chat-mic" type="button" title="Talk to Lily (microphone)" aria-label="Microphone">🎤</button>
       <button id="chat-send" type="button">Send</button>

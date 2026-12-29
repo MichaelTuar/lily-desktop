@@ -485,3 +485,33 @@ HOW TO STUDY IT (the order that works)
 The rule: you don't need to remember the code. You need to be able to
 find it, explain it, and defend the decisions inside it. That's the
 whole job.
+BETA-TEST FEEDBACK PASS (v1.1.0 WIP, 2026-12-29 later)
+------------------------------------------------------
+Owner beta-tested the extras build and the following changed:
+- Cosmetic tab (was Desk): Desk Drawer props/pets default OFF (settings.extras.deskProps = []),
+  the tab label is "Cosmetic", plus a new "Decorate chat" section. Chat theming is CSS custom
+  properties (--chat-bg / --chat-panel / --chat-accent / --chat-fg / --chat-tint) set inline by
+  extras.js from a localStorage palette; presets include Default blue/black (always first) plus
+  custom background/accent color wheels; foreground + overlay tint are auto-picked for contrast
+  from the background luminance. Pet.js: books/polaroid spaced apart, coffee mug sits on a slim
+  steel-stem modern side table, journaling (parallel-play) pose hands lowered into her lap.
+- Rain ambience v2 (ambience.js, saved state version 2; old saves ignored): layers are
+  rain | wind | lofi | cafe. "Wind" = the former crackle wash renamed; "Lo-fi radio" replaces the
+  room-hum layer with a JS-DSP generated 4-bar 72 bpm lo-fi loop (e-piano chords, bass, boom-bap
+  drums, vinyl dust; synthLofi(sampleRate) -> Float32 stereo loop); "Café murmur" is now a
+  formant-synthesized chatter bed (synthCafe -> several distant voices babbling syllables with
+  pauses, muffled) instead of filtered noise. Both synths are exported pure functions, rendered
+  once into AudioBuffers when ambience first starts (~0.9 s total at 44.1 kHz).
+- Read with me: speed slider removed (fixed 1.0x); player bar (#reader-bar, role=slider) maps
+  audio time -> chunk via per-chunk durations recorded on decode + char/16 estimates; ⏪/⏩ skip
+  5 seconds; clicking the bar seeks (after finishing it restarts reading from that spot);
+  updateReaderProgressUi runs on a 250 ms timer while playing.
+- Doodles opt-in: "Lily can send doodles?" toggle (default off, localStorage). chat.js sends
+  doodleReplies:true to /api/chat only when on; server.js only appends DOODLE_PROTOCOL and
+  converts [DOODLE: id] when the flag is true (default and hostile markers stripped). Security
+  test D26 updated to assert both directions.
+- Composer ★ button (2-in-1): the old ✎ picker is now a small popup with Doodle grid and Sticky
+  note composer (pins to Remind-Me clipboard); extras toggle icon is a custom inline SVG keepsake
+  drawer (no third-party-style sparkle glyph).
+- Hangout's own room ambience (src/hangout/hangout.js) still uses the simple per-room noise mix
+  for now; the new lo-fi/murmur synths are desktop-only in this pass.

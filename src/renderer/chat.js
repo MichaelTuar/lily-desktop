@@ -1487,6 +1487,10 @@ async function sendChatMessage(text, options = {}) {
         userMessage: message || DEFAULT_ATTACH_REQUEST,
         model: model || undefined,
         images: images.length ? images : undefined,
+        // Doodle stickers in her replies are opt-in ("Lily can send doodles?"
+        // in the Doodles tab, default off). The backend only teaches/allows
+        // [DOODLE: id] when this flag is true.
+        doodleReplies: (extrasController && extrasController.lilyDoodlesEnabled && extrasController.lilyDoodlesEnabled()) ? true : undefined,
       }),
     });
     let data = null;

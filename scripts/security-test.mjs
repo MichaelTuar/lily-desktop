@@ -1658,6 +1658,7 @@ async function main() {
     assert.ok(cr.json.reply.includes('[doodle:cat]'), 'valid doodle becomes a [doodle:cat] token when enabled');
     assert.ok(!cr.json.reply.includes('[DOODLE'), 'raw DOODLE marker never survives');
     assert.ok(String(lastGenerate().body.system || '').includes('Doodle stickers'), 'doodle protocol in system only when opted in');
+    assert.ok(String(lastGenerate().body.system || '').includes('Honesty guardrail'), 'always-on honesty guardrail rides in system for every model');
     // Hostile / unknown ids are stripped even when enabled.
     mockState.reply = 'haha [DOODLE: <script>alert(1)</script>] and [DOODLE: notadoodle]';
     cr = await postJson(PORT, '/api/chat', { message: 'tell me a joke', model: 'mock-plain', doodleReplies: true });
@@ -1755,7 +1756,7 @@ async function main() {
     return `${out.html.length} chars, all data escaped, zero scripts/URLs`;
   });
 
-  await check('Read with me: document saved with caps (400k chars, 200-char name), bookmark clamped, clear works, logs clean', async () => {
+  await check('Read with me: document saved with caps (400k chars, 200-char name), bookmark clamped, note bookmarks bounded/persisted, clear works, logs clean', async () => {
     let r = await postJson(PORT, '/api/reading', { chunkIndex: 3 });
     assert.equal(r.status, 400, 'bookmark without a document -> 400');
     r = await postJson(PORT, '/api/reading', { name: 'EXTRA_READ_CANARY ' + 'n'.repeat(400), text: 'EXTRA_READ_BODY_CANARY ' + 'w '.repeat(300000), chunkCount: 5000, chunkIndex: 4321 });
@@ -1768,14 +1769,29 @@ async function main() {
     assert.equal(r.json.reading.chunkIndex, 4999, 'bookmark clamped to last chunk');
     let g = (await request({ port: PORT, path: '/api/reading' })).json;
     assert.equal(g.reading.chunkIndex, 4999, 'bookmark persisted');
+    // Timestamped bookmark notes: add + sanitize/bound, cap at 100, delete, persist.
+    r = await postJson(PORT, '/api/reading', { bookmark: { t: 12.34, chunkIndex: 7, note: 'BM_NOTE_CANARY ' + 'z'.repeat(400) } });
+    assert.equal(r.status, 200, `add bookmark -> ${r.status}`);
+    assert.equal(r.json.reading.bookmarks.length, 1, 'bookmark added');
+    assert.ok(r.json.reading.bookmarks[0].note.length <= 200, 'bookmark note bounded 200');
+    assert.ok(r.json.reading.bookmarks[0].t >= 0 && r.json.reading.bookmarks[0].t <= 86400, 'bookmark time clamped');
+    for (let i = 0; i < 120; i++) r = await postJson(PORT, '/api/reading', { bookmark: { t: 10e9, note: 'x'.repeat(900), chunkIndex: 10e9 } });
+    assert.equal(r.json.reading.bookmarks.length, 100, 'bookmarks capped at 100');
+    assert.ok(r.json.reading.bookmarks.every((bm) => bm.t <= 86400 && bm.chunkIndex <= 4999 && bm.note.length <= 200), 'every bookmark time/chunk/note bounded');
+    r = await postJson(PORT, '/api/reading', { deleteBookmark: 0 });
+    assert.equal(r.json.reading.bookmarks.length, 99, 'bookmark deleted');
+    g = (await request({ port: PORT, path: '/api/reading' })).json;
+    assert.equal(g.reading.bookmarks.length, 99, 'bookmarks persisted');
+    assert.ok(!MAIN.out.includes('BM_NOTE_CANARY'), 'bookmark note never logged');
     assert.ok(!MAIN.out.includes('EXTRA_READ_BODY_CANARY') && !MAIN.out.includes('EXTRA_READ_CANARY'), 'document text/name never logged');
     r = await postJson(PORT, '/api/reading', { clear: true });
     assert.equal(r.status, 200);
     g = (await request({ port: PORT, path: '/api/reading' })).json;
     assert.equal(g.reading.text, '', 'cleared');
+    assert.equal(g.reading.bookmarks.length, 0, 'bookmarks cleared with document');
     r = await postJson(PORT, '/api/reading', { name: 'blank', text: '   ' });
     assert.equal(r.status, 400, 'empty document rejected');
-    return '400k text cap; 200 name cap; bookmark clamped; clear; logs clean';
+    return '400k text cap; 200 name cap; auto-bookmark clamped; note bookmarks <=100 x 200-char, t/chunk clamped, delete; clear; logs clean';
   });
 
   await check('D26: foreign origins cannot write any extras store (notes, routines, sketchbook, keepsakes, reading); "Voice engine: Off" unload is guarded', async () => {

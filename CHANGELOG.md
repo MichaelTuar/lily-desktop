@@ -2,6 +2,36 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
+## 2026-12-29 — Beta-test feedback pass 2 on the v1.1.0 feature build (local WIP, not pushed)
+
+- **Rain tab v3 (ambience state version 3; old saves ignored):**
+  - **Café murmur retired** (owner: sounded like Animal Crossing villagers). New **Fireplace**
+    layer: synthesized crackling embers + warm low roar, ~12 s loop, pure JS DSP (`synthFire`).
+  - **Lo-fi radio is now a 3-track playlist** (Rainy Window 72 bpm, Late Study 66 bpm, Slow Sunday
+    76 bpm) — 12 bars / ~38-44 s per track, ~2 minutes of unique music before it repeats, cycling
+    automatically. Track 1 renders on first click, tracks 2-3 render in the background.
+  - **Presets:** Off / Rain on the window / Cozy night (rebalanced: less wind, more lo-fi, touch
+    of fireplace) / Fireside. **"Focus rain" preset removed** (duplicate of Rain); the auto
+    "Focus rain" toggle still starts/stops the rain mix with Focus Mode.
+- **Parallel Play removed** (owner: it fights Free Spirit, clutters the UI; the right-click Pose
+  menu is simpler). Study tab is just Read with me; `settings.extras.parallelPlay` dropped;
+  Journaling pose stays on the right-click Pose menu and its **hands are lowered onto her lap**
+  (they still read as "up" after the first tweak).
+- **Read with me:**
+  - Player bar is **draggable** as well as clickable (grab the knob and drag back/forward; click
+    jumps; releasing commits the seek; works with mouse/touch/pen).
+  - **Bookmarks** button beside Chat about this: add timestamped notes (optional text), jump to a
+    bookmark, or delete it. Saved per document in `data/reading.json` (≤100 bookmarks, ≤200-char
+    note, time/chunk clamped); auto-place bookmark still resumes where you stopped.
+- **Honesty guardrail (always on):** backend now prepends a short guardrail to the system field
+  for every model/persona — never invent facts, features or memories to agree with a false
+  premise ("whales on the moon", a made-up phone feature); say you're confused / don't think
+  that's real and ask the user to explain. Persona starter text + both Modelfiles updated with
+  the same example. Prompt-level steer, not a hard guarantee; security suite still 96/96.
+- Docs: README / usage guide updated for the new layers, presets, Study changes, bookmarks, and
+  honesty guardrail; Hangout preview removed from public README/usage guide until it's working;
+  release-notes draft updated (Blunder Log rows added). Feature build still local-only.
+
 ## 2026-12-29 — Beta-test feedback pass on the v1.1.0 feature build (local WIP, not pushed)
 
 - **Cosmetic tab (was Desk) + clean default:** Desk Drawer props AND Mochi/Lumi roommates now

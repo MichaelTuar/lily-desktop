@@ -275,6 +275,13 @@ const PERSONA_FILE = process.env.LILY_PERSONA_FILE
 // the desktop personality window serves the same text over its IPC bridge.
 const { PERSONA_EXAMPLE } = require('../src/persona-example');
 
+// Always-on honesty guardrail: rides in the system field for EVERY model and
+// persona, so a small local GGUF never invents facts/features to agree with a
+// false premise ("whales on the moon", "the iPhone 16 has scuba mode"). Prompt
+// level only - it steers the model, it cannot mathematically guarantee a reply.
+// Content-blind log rule: never log prompt/reply text.
+const HONESTY_GUARDRAIL = 'Honesty guardrail (always applies): Never invent facts, features, events, places or memories to agree with the user. If the user claims something impossible, strange, or that you do not recognize (for example an animal living on the moon, or a made-up feature on a phone), do not play along and do not guess: say plainly that you are confused or do not think that is real, and ask the user to explain. It is always better to say "I do not know" than to make something up.';
+
 function loadPersona() {
   try {
     const p = JSON.parse(fs.readFileSync(PERSONA_FILE, 'utf8'));
@@ -504,7 +511,7 @@ app.post('/api/chat', async (req, res) => {
     // The gated clipboard reference (when relevant) rides in the same system
     // field so the conversation prompt stays purely the user's words.
     const persona = loadPersona();
-    const systemParts = [];
+    const systemParts = [HONESTY_GUARDRAIL];
     if (persona.prompt) {
       systemParts.push(persona.prompt);
       console.log(`[BACKEND] persona applied (${persona.prompt.length} chars)`);
@@ -1039,7 +1046,8 @@ app.get('/api/reading', (_req, res) => {
 app.post('/api/reading', (req, res) => {
   const r = extras.saveReading(req.body || {});
   if (!r.ok) { res.status(400).json({ error: r.error || 'Could not save the reading state.' }); return; }
-  console.log('[EXTRAS] reading state saved (' + r.reading.chunkCount + ' chunk(s), at ' + r.reading.chunkIndex + ')');
+  console.log('[EXTRAS] reading state saved (' + r.reading.chunkCount + ' chunk(s), at ' + r.reading.chunkIndex
+    + ', ' + ((r.reading.bookmarks && r.reading.bookmarks.length) || 0) + ' bookmark(s))');
   res.json({ ok: true, reading: r.reading });
 });
 

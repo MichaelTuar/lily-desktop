@@ -123,15 +123,14 @@ function defaultSettings() {
     // look, range 0.2..1.5. Chosen from the right-click/tray Lighting submenu
     // (or by clicking the desk lamp in her window) and remembered across restarts.
     lightScale: 1.0,
-    // Extras panel prefs (the ✨ button in chat): Desk Drawer props, Mochi &
-    // Lumi roommates, and Parallel Play. Kept here (not in the right-click
+    // Extras panel prefs (the keepsake-drawer button in chat): Desk Drawer
+    // props and Mochi & Lumi roommates. Kept here (not in the right-click
     // menu) and pushed to the avatar window as 'desk' commands.
     extras: {
       // Clean desktop by default (just Lily) - props/pets are opt-in from the
       // Cosmetic tab (also keeps orbiting mode uncluttered).
       deskProps: [],
       pets: { mochi: false, lumi: false },
-      parallelPlay: true,
     },
     // First launch (epoch ms) - the desk plant grows slowly over ~8 weeks from it.
     firstRunAt: null,
@@ -143,7 +142,7 @@ function defaultSettings() {
 const DESK_PROPS = ['lamp', 'mug', 'plant', 'frame', 'books', 'shell'];
 
 function normalizeExtras(raw) {
-  const base = { deskProps: [], pets: { mochi: false, lumi: false }, parallelPlay: true };
+  const base = { deskProps: [], pets: { mochi: false, lumi: false } };
   if (!raw || typeof raw !== 'object') return base;
   if (Array.isArray(raw.deskProps)) {
     base.deskProps = Array.from(new Set(raw.deskProps.filter((p) => DESK_PROPS.includes(p))));
@@ -151,7 +150,6 @@ function normalizeExtras(raw) {
   if (raw.pets && typeof raw.pets === 'object') {
     base.pets = { mochi: !!raw.pets.mochi, lumi: !!raw.pets.lumi };
   }
-  if (typeof raw.parallelPlay === 'boolean') base.parallelPlay = raw.parallelPlay;
   return base;
 }
 
@@ -541,7 +539,7 @@ function plantScale() {
   return Math.min(1.18, 0.62 + Math.min(1, days / 56) * 0.56);
 }
 
-// Push the Desk Drawer + roommates + parallel-play config to the avatar window.
+// Push the Desk Drawer props + roommates config to the avatar window.
 function pushDeskConfig() {
   sendCommand({
     type: 'desk',
@@ -549,24 +547,8 @@ function pushDeskConfig() {
       props: settings.extras.deskProps.slice(),
       pets: { ...settings.extras.pets },
       plantScale: plantScale(),
-      parallelPlay: settings.extras.parallelPlay !== false,
     },
   });
-}
-
-// Parallel Play: while Focus Mode is running she settles into a working pose
-// (and comes back to standing when it ends). Only touches the pose when the
-// user has Parallel Play on and isn't in Free Spirit mode.
-let parallelPoseApplied = false;
-function applyParallelPlayPose(on) {
-  if (on) {
-    if (settings.extras.parallelPlay === false || freeSpiritOn) return;
-    sendCommand({ type: 'pose', value: 'journaling' });
-    parallelPoseApplied = true;
-  } else if (parallelPoseApplied) {
-    parallelPoseApplied = false;
-    if (!freeSpiritOn) sendCommand({ type: 'pose', value: 'stand' });
-  }
 }
 
 function lightingSubmenu() {
@@ -1258,7 +1240,6 @@ function startFocusPhase() {
   studyPhase = 'focus';
   studyEndsAt = Date.now() + studyFocusMin() * 60000;
   armFocusTimer();
-  applyParallelPlayPose(true); // Parallel Play: working pose while the timer runs
   pushStudyState();
 }
 
@@ -1270,7 +1251,6 @@ function onFocusEnd() {
   if ((info.streak || 0) >= 2) line += ' That is ' + info.streak + ' days in a row.';
   announceStudy(line);
   reactMood('happy'); // temporary expression; settles back on its own
-  applyParallelPlayPose(false);
   studyPhase = 'break';
   studyEndsAt = Date.now() + studyBreakMin() * 60000;
   armBreakTimer();
@@ -1305,7 +1285,7 @@ function resumeStudy() {
   studyPhase = studyPausedFrom;
   studyEndsAt = Date.now() + remain;
   studyRemainMs = 0;
-  if (studyPhase === 'focus') { armFocusTimer(); applyParallelPlayPose(true); } else armBreakTimer();
+  if (studyPhase === 'focus') { armFocusTimer(); } else armBreakTimer();
   pushStudyState();
 }
 
@@ -1342,7 +1322,6 @@ function setFocusMode(on) {
     studyPhase = 'idle';
     studyEndsAt = 0;
     studyRemainMs = 0;
-    applyParallelPlayPose(false);
   }
   pushStudyState();
   try { rebuildTrayMenu(); } catch (e) {}
@@ -1888,7 +1867,7 @@ function registerIpc() {
     sendCommand({ type: 'light-scale', value: settings.lightScale });
     // Give the avatar window the current voice/mute state (giggle SFX).
     pushVoiceStateToPet();
-    // Desk Drawer props + Mochi/Lumi roommates + parallel-play state.
+    // Desk Drawer props + Mochi/Lumi roommates state.
     pushDeskConfig();
     checkGreetingReady();
     listModels().then((models) => sendCommand({ type: 'models', paths: models }))
@@ -2071,29 +2050,21 @@ function registerIpc() {
     chatVoiceState = { voice: String(p.voice || ''), muted: !!p.muted, engine: String(p.engine || '') };
     pushVoiceStateToPet();
   });
-  // ---- Extras panel prefs (chat ✨ button): Desk Drawer, roommates, parallel play ----
+  // ---- Extras panel prefs (keepsake-drawer button in chat): Desk Drawer + roommates ----
   ipcMain.handle('extras:get-prefs', async () => ({
     deskProps: settings.extras.deskProps.slice(),
     pets: { ...settings.extras.pets },
-    parallelPlay: settings.extras.parallelPlay !== false,
   }));
   ipcMain.handle('extras:set-prefs', async (_event, payload) => {
     const next = normalizeExtras(payload && typeof payload === 'object' ? payload : {});
     settings.extras = next;
     saveSettings();
     pushDeskConfig();
-    // Mid-focus toggle: turning Parallel Play on/off while the timer runs
-    // should take effect right away; on a fresh focus phase startFocusPhase
-    // applies the pose itself.
-    if (studyPhase === 'focus' && focusModeOn) {
-      if (next.parallelPlay === false) applyParallelPlayPose(false);
-      else if (!parallelPoseApplied) applyParallelPlayPose(true);
-    }
     log('extras prefs saved (desk props: ' + next.deskProps.length + ', pets: '
-      + (next.pets.mochi ? 'mochi ' : '') + (next.pets.lumi ? 'lumi ' : '') + ', parallel play: ' + (next.parallelPlay ? 'on' : 'off') + ')');
+      + (next.pets.mochi ? 'mochi ' : '') + (next.pets.lumi ? 'lumi ' : '') + ')');
     return {
       ok: true,
-      prefs: { deskProps: next.deskProps.slice(), pets: { ...next.pets }, parallelPlay: next.parallelPlay },
+      prefs: { deskProps: next.deskProps.slice(), pets: { ...next.pets } },
     };
   });
 

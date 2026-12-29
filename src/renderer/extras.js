@@ -3,13 +3,14 @@
 //   Notes     sticky-notes layer (Remind-Me clipboard + open loops + gentle
 //             notes), plus the once-a-day morning / evening check-ins
 //   Rain      "Rain on the window" procedural ambience (./ambience.js):
-//             rain / wind / lo-fi radio / café murmur
+//             rain / wind / 3-track lo-fi radio / fireplace
 //   Cosmetic  Desk Drawer (all OFF by default for a clean desktop), Mochi &
 //             Lumi roommates, Decorate chat (theme presets + color wheels),
 //             message timestamps - avatar/window prefs go through the preload
 //             bridge to the main process; the chat theme is local CSS vars
-//   Study     parallel-play toggle + "Read with me" (chunked TTS reader with
-//             play / pause, rewind/forward 5 s, clickable player bar, bookmark)
+//   Study     "Read with me" (chunked TTS reader with play / pause,
+//             rewind/forward 5 s, draggable player bar, auto-place bookmark +
+//             timestamped note bookmarks)
 //   Doodles   Lily's sketchbook + sticker/note picker (./doodles.js); "Lily can
 //             send doodles?" is opt-in and OFF by default
 //   Keepsakes Question Jar, replies to her diary, and the "Our Year" keepsake
@@ -117,7 +118,11 @@ export function initExtras(api) {
   const themeAccentEl = $('theme-accent');
   const themeResetBtn = $('theme-reset');
   const themeStatusEl = $('theme-status');
-  const parallelPlayToggle = $('parallel-play-toggle');
+  const readerBookmarksBtn = $('reader-bookmarks-btn');
+const readerBookmarksEl = $('reader-bookmarks');
+const readerBmNoteEl = $('reader-bm-note');
+const readerBmAddBtn = $('reader-bm-add');
+const readerBmListEl = $('reader-bm-list');
   const readerPickBtn = $('reader-pick');
   const readerFileInput = $('reader-file-input');
   const readerDocNameEl = $('reader-doc-name');
@@ -437,9 +442,10 @@ export function initExtras(api) {
   function restoreAmbience() {
     let saved = null;
     try { saved = JSON.parse(storeGet(PREF.ambience) || 'null'); } catch (e) { saved = null; }
-    // Only restore v2 saves (rain/wind/lofi/cafe); old v1 saves used the retired
-    // fire/hum layer names and are ignored so defaults apply cleanly.
-    if (!saved || typeof saved !== 'object' || saved.version !== 2) return;
+    // Only restore v3 saves (rain/wind/lofi/fire); older saves used retired
+    // layer names (lamp crackle/room hum/café murmur) and are ignored so the
+    // new defaults apply cleanly.
+    if (!saved || typeof saved !== 'object' || saved.version !== 3) return;
     const vol = Math.max(0, Math.min(1, Number(saved.volume)));
     if (Number.isFinite(vol)) ambience.setVolume(vol);
     const mix = saved.mix && typeof saved.mix === 'object' ? saved.mix : null;
@@ -537,7 +543,7 @@ export function initExtras(api) {
     if (phase === 'focus' && autoOn) {
       const st = ambience.getState();
       if (!st.enabled) {
-        ambience.setPreset('focus');
+        ambience.setPreset('rain');
         focusAutoStarted = true;
         saveAmbience();
         syncAmbienceUi();
@@ -566,7 +572,6 @@ export function initExtras(api) {
     // Clean desktop by default (just Lily) - props/pets are opt-in here.
     deskProps: [],
     pets: { mochi: false, lumi: false },
-    parallelPlay: true,
   };
 
   // --- Decorate chat: theme presets + background/accent color wheels ---------
@@ -670,14 +675,12 @@ export function initExtras(api) {
     const props = new Set(Array.isArray(deskPrefs.deskProps) ? deskPrefs.deskProps : []);
     for (const input of propInputs()) input.checked = props.has(input.dataset.prop);
     for (const input of petInputs()) input.checked = !!(deskPrefs.pets && deskPrefs.pets[input.dataset.pet]);
-    if (parallelPlayToggle) parallelPlayToggle.checked = deskPrefs.parallelPlay !== false;
   }
 
   function collectDeskPrefs() {
     return {
       deskProps: propInputs().filter((i) => i.checked).map((i) => i.dataset.prop),
       pets: Object.fromEntries(petInputs().map((i) => [i.dataset.pet, !!i.checked])),
-      parallelPlay: parallelPlayToggle ? !!parallelPlayToggle.checked : true,
     };
   }
 
@@ -685,7 +688,6 @@ export function initExtras(api) {
     const next = collectDeskPrefs();
     deskPrefs.deskProps = next.deskProps;
     deskPrefs.pets = next.pets;
-    deskPrefs.parallelPlay = next.parallelPlay;
     try {
       if (bridge && bridge.setExtrasPrefs) {
         await bridge.setExtrasPrefs(next);
@@ -700,7 +702,6 @@ export function initExtras(api) {
   for (const input of propInputs().concat(petInputs())) {
     input.addEventListener('change', saveDeskPrefs);
   }
-  if (parallelPlayToggle) parallelPlayToggle.addEventListener('change', saveDeskPrefs);
 
   async function loadDeskPrefs() {
     let loaded = null;
@@ -711,7 +712,6 @@ export function initExtras(api) {
     if (loaded && typeof loaded === 'object') {
       if (Array.isArray(loaded.deskProps)) deskPrefs.deskProps = loaded.deskProps.slice();
       if (loaded.pets && typeof loaded.pets === 'object') deskPrefs.pets = { mochi: !!loaded.pets.mochi, lumi: !!loaded.pets.lumi };
-      if (typeof loaded.parallelPlay === 'boolean') deskPrefs.parallelPlay = loaded.parallelPlay;
     }
     applyDeskPrefsToUi();
   }
@@ -742,9 +742,12 @@ export function initExtras(api) {
     playStartedAt: 0,
     playDuration: 0,
     uiTimer: null,
+    bookmarks: [],   // [{ t, chunkIndex, note }] saved with the document
+    barDrag: null,   // { time } while the player bar is being dragged
   };
   const READER_RATE = 16; // chars per second (estimate before a chunk is heard)
   const READER_SKIP_SEC = 5;
+  const READER_MAX_BOOKMARKS = 100;
 
   function chunkText(raw) {
     const clean = String(raw || '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -831,23 +834,31 @@ export function initExtras(api) {
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
 
-  function updateReaderProgressUi() {
+  function showReaderBarAt(t) {
     const hasDoc = !!(reader.doc && reader.doc.chunks && reader.doc.chunks.length);
     const { total } = hasDoc ? readerTimeline() : { total: 1 };
-    const cur = hasDoc ? currentReaderTime() : 0;
+    const cur = hasDoc ? Math.max(0, Math.min(total, t)) : 0;
     const pct = hasDoc ? Math.max(0, Math.min(100, (cur / total) * 100)) : 0;
-    if (readerProgressEl) {
-      readerProgressEl.textContent = hasDoc ? (reader.index + 1) + ' / ' + reader.doc.chunks.length : '0 / 0';
-    }
     if (readerBarFillEl) readerBarFillEl.style.width = pct + '%';
     if (readerBarKnobEl) readerBarKnobEl.style.left = pct + '%';
     if (readerTimeEl) readerTimeEl.textContent = hasDoc ? fmtReaderTime(cur) + ' / ' + fmtReaderTime(total) : '0:00 / 0:00';
-    if (readerBarEl) readerBarEl.setAttribute('aria-valuemin', '0');
-    if (readerBarEl && hasDoc) {
-      readerBarEl.setAttribute('aria-valuemax', String(Math.round(total)));
-      readerBarEl.setAttribute('aria-valuenow', String(Math.round(cur)));
-      readerBarEl.setAttribute('aria-valuetext', fmtReaderTime(cur) + ' of ' + fmtReaderTime(total));
+    if (readerBarEl) {
+      readerBarEl.setAttribute('aria-valuemin', '0');
+      if (hasDoc) {
+        readerBarEl.setAttribute('aria-valuemax', String(Math.round(total)));
+        readerBarEl.setAttribute('aria-valuenow', String(Math.round(cur)));
+        readerBarEl.setAttribute('aria-valuetext', fmtReaderTime(cur) + ' of ' + fmtReaderTime(total));
+      }
     }
+  }
+
+  function updateReaderProgressUi() {
+    const hasDoc = !!(reader.doc && reader.doc.chunks && reader.doc.chunks.length);
+    if (readerProgressEl) {
+      readerProgressEl.textContent = hasDoc ? (reader.index + 1) + ' / ' + reader.doc.chunks.length : '0 / 0';
+    }
+    // While dragging the knob, keep showing the drag preview position.
+    showReaderBarAt(reader.barDrag ? reader.barDrag.time : (hasDoc ? currentReaderTime() : 0));
   }
 
   function startReaderUiTimer() {
@@ -867,13 +878,14 @@ export function initExtras(api) {
       readerPlayBtn.classList.toggle('playing', reader.playing);
       readerPlayBtn.title = reader.playing ? 'Pause' : 'Play';
     }
-    for (const btn of [readerPrevBtn, readerPlayBtn, readerNextBtn, readerChatBtn]) {
+    for (const btn of [readerPrevBtn, readerPlayBtn, readerNextBtn, readerChatBtn, readerBookmarksBtn]) {
       if (btn) btn.disabled = !hasDoc;
     }
+    if (readerBmAddBtn) readerBmAddBtn.disabled = !hasDoc;
     if (readerClearBtn) readerClearBtn.disabled = !hasDoc && !reader.loaded;
     if (readerTextEl) {
       if (hasDoc) readerTextEl.textContent = reader.doc.chunks[reader.index];
-      else readerTextEl.textContent = 'Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Click the bar to jump anywhere, ⏪ / ⏩ to skip 5 seconds. Your place is bookmarked.';
+      else readerTextEl.textContent = 'Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Drag or click the bar to jump anywhere, ⏪ / ⏩ to skip 5 seconds. Your place is bookmarked automatically — add your own timestamped notes under Bookmarks.';
     }
     updateReaderProgressUi();
   }
@@ -1069,6 +1081,97 @@ export function initExtras(api) {
     return frac * readerTimeline().total;
   }
 
+  // --- Bookmarks: explicit timestamped notes on the current document --------
+  function renderReaderBookmarks() {
+    if (!readerBmListEl) return;
+    readerBmListEl.textContent = '';
+    const hasDoc = !!(reader.doc && reader.doc.chunks && reader.doc.chunks.length);
+    if (!hasDoc) {
+      const empty = document.createElement('div');
+      empty.className = 'extras-note';
+      empty.textContent = 'Load a document first, then drop bookmarks with notes at any timestamp.';
+      readerBmListEl.appendChild(empty);
+      return;
+    }
+    if (!reader.bookmarks.length) {
+      const empty = document.createElement('div');
+      empty.className = 'extras-note';
+      empty.textContent = 'No bookmarks yet — pause (or play) where you want to remember, type a note if you like, then press “Bookmark here”.';
+      readerBmListEl.appendChild(empty);
+      return;
+    }
+    reader.bookmarks.forEach((bm, i) => {
+      const row = document.createElement('div');
+      row.className = 'reader-bm-item';
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.className = 'reader-bm-jump';
+      jump.title = 'Jump to this bookmark';
+      jump.textContent = fmtReaderTime(bm.t) + (bm.note ? ' · ' + bm.note : '');
+      jump.addEventListener('click', () => jumpToReaderBookmark(bm));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'reader-bm-del';
+      del.title = 'Delete this bookmark';
+      del.setAttribute('aria-label', 'Delete bookmark');
+      del.textContent = '✕';
+      del.addEventListener('click', () => deleteReaderBookmark(i));
+      row.appendChild(jump);
+      row.appendChild(del);
+      readerBmListEl.appendChild(row);
+    });
+  }
+
+  function setReaderBookmarkPanel(open) {
+    if (!readerBookmarksEl) return;
+    readerBookmarksEl.classList.toggle('hidden', !open);
+    if (readerBookmarksBtn) readerBookmarksBtn.classList.toggle('open', !!open);
+    if (open) renderReaderBookmarks();
+  }
+
+  function applyReaderBookmarksFrom(reading) {
+    reader.bookmarks = (reading && Array.isArray(reading.bookmarks)) ? reading.bookmarks.slice(0, READER_MAX_BOOKMARKS) : reader.bookmarks.slice();
+    renderReaderBookmarks();
+  }
+
+  async function addReaderBookmark() {
+    if (!reader.doc || !reader.doc.chunks.length) return;
+    const { total } = readerTimeline();
+    const t = Math.max(0, Math.min(Math.max(0, total - 0.05), currentReaderTime()));
+    const note = readerBmNoteEl ? readerBmNoteEl.value.trim() : '';
+    try {
+      const r = await apiPost('/api/reading', { bookmark: { t: Math.round(t * 10) / 10, chunkIndex: reader.index, note } });
+      if (r && r.reading) applyReaderBookmarksFrom(r.reading);
+      if (readerBmNoteEl) readerBmNoteEl.value = '';
+      setReaderStatus('Bookmark saved at ' + fmtReaderTime(t) + '.');
+    } catch (e) {
+      setReaderStatus('Could not save bookmark: ' + errText(e));
+    }
+  }
+
+  async function deleteReaderBookmark(index) {
+    try {
+      const r = await apiPost('/api/reading', { deleteBookmark: index });
+      applyReaderBookmarksFrom(r && r.reading ? r.reading : { bookmarks: reader.bookmarks.filter((_, i) => i !== index) });
+      setReaderStatus('Bookmark removed.');
+    } catch (e) {
+      setReaderStatus('Could not remove bookmark: ' + errText(e));
+    }
+  }
+
+  function jumpToReaderBookmark(bm) {
+    if (!reader.doc || !reader.doc.chunks.length || !bm) return;
+    const { total } = readerTimeline();
+    const t = Math.max(0, Math.min(Math.max(0, total - 0.05), Number(bm.t) || 0));
+    const wasPlaying = reader.playing;
+    const wasFinished = reader.finished;
+    pauseReader();
+    reader.finished = false;
+    setReaderChunk(chunkAtTime(t), { save: true });
+    if (wasPlaying || wasFinished) startReader();
+    setReaderStatus('Jumped to ' + fmtReaderTime(t) + (bm.note ? ' — ' + bm.note : '') + '.');
+  }
+
   async function loadReadingDocFromServer() {
     try {
       const r = await apiGet('/api/reading');
@@ -1080,13 +1183,15 @@ export function initExtras(api) {
           reader.durations = new Map();
           reader.index = Math.max(0, Math.min(chunks.length - 1, Number(rd.chunkIndex) || 0));
           reader.loaded = true;
+          reader.bookmarks = Array.isArray(rd.bookmarks) ? rd.bookmarks.slice(0, READER_MAX_BOOKMARKS) : [];
           if (Number(rd.chunkCount) !== chunks.length) {
-            apiPost('/api/reading', { name: rd.name || 'Untitled', text: rd.text, chunkCount: chunks.length, chunkIndex: reader.index }).catch(() => {});
+            apiPost('/api/reading', { name: rd.name || 'Untitled', text: rd.text, chunkCount: chunks.length, chunkIndex: reader.index, bookmarks: reader.bookmarks }).catch(() => {});
           }
           setReaderStatus('Bookmarked at chunk ' + (reader.index + 1) + ' of ' + chunks.length + '.');
         }
       }
     } catch (e) { /* backend offline: reader starts empty */ }
+    renderReaderBookmarks();
     updateReaderUi();
   }
 
@@ -1127,6 +1232,8 @@ export function initExtras(api) {
     reader.index = 0;
     reader.loaded = true;
     reader.finished = false;
+    reader.bookmarks = [];
+    renderReaderBookmarks();
     updateReaderUi();
     try {
       await apiPost('/api/reading', { name: reader.doc.name, text, chunkCount: chunks.length, chunkIndex: 0 });
@@ -1142,6 +1249,8 @@ export function initExtras(api) {
     reader.loaded = false;
     reader.finished = false;
     reader.durations = new Map();
+    reader.bookmarks = [];
+    renderReaderBookmarks();
     updateReaderUi();
     setReaderStatus('');
     apiPost('/api/reading', { clear: true }).catch(() => {});
@@ -1178,12 +1287,45 @@ export function initExtras(api) {
   if (readerNextBtn) readerNextBtn.addEventListener('click', () => skipReader(READER_SKIP_SEC));
   if (readerChatBtn) readerChatBtn.addEventListener('click', readerChatAbout);
   if (readerClearBtn) readerClearBtn.addEventListener('click', clearReader);
-  if (readerBarEl) {
-    // Click anywhere on the player bar to jump there (like a video timeline).
-    readerBarEl.addEventListener('click', (e) => {
-      if (!reader.doc || !reader.doc.chunks.length) return;
-      seekReaderToTime(readerTimeFromPointer(e), { playIfFinished: true });
+  if (readerBookmarksBtn) {
+    readerBookmarksBtn.addEventListener('click', () => {
+      if (!reader.bookmarks || !reader.bookmarks.length) renderReaderBookmarks();
+      setReaderBookmarkPanel(readerBookmarksEl ? readerBookmarksEl.classList.contains('hidden') : false);
     });
+  }
+  if (readerBmAddBtn) readerBmAddBtn.addEventListener('click', addReaderBookmark);
+  if (readerBmNoteEl) {
+    readerBmNoteEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); addReaderBookmark(); }
+    });
+  }
+  if (readerBarEl) {
+    // Player bar: click anywhere OR grab the knob and drag it back/forward
+    // (pointer events cover mouse, touch and pen). Releasing commits the seek.
+    const endBarDrag = (commit) => {
+      if (!reader.barDrag) return;
+      const t = reader.barDrag.time;
+      reader.barDrag = null;
+      readerBarEl.classList.remove('dragging');
+      if (commit) seekReaderToTime(t, { playIfFinished: true });
+      else updateReaderUi();
+    };
+    readerBarEl.addEventListener('pointerdown', (e) => {
+      if (!reader.doc || !reader.doc.chunks.length) return;
+      e.preventDefault();
+      try { readerBarEl.setPointerCapture(e.pointerId); } catch (err) {}
+      reader.barDrag = { time: readerTimeFromPointer(e) };
+      readerBarEl.classList.add('dragging');
+      showReaderBarAt(reader.barDrag.time);
+    });
+    readerBarEl.addEventListener('pointermove', (e) => {
+      if (!reader.barDrag) return;
+      reader.barDrag.time = readerTimeFromPointer(e);
+      showReaderBarAt(reader.barDrag.time);
+    });
+    readerBarEl.addEventListener('pointerup', () => endBarDrag(true));
+    readerBarEl.addEventListener('pointercancel', () => endBarDrag(false));
+    readerBarEl.addEventListener('lostpointercapture', () => { if (reader.barDrag) endBarDrag(true); });
     readerBarEl.addEventListener('keydown', (e) => {
       if (!reader.doc || !reader.doc.chunks.length) return;
       if (e.key === 'ArrowLeft') { e.preventDefault(); skipReader(-READER_SKIP_SEC); }

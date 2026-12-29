@@ -378,14 +378,17 @@ to open a panel with six tabs:
               notes/open loops; in the evening she asks how today treated you,
               mentions what you got done and asks how an open loop went.
   RAIN      "Rain on the window" - procedural ambience made live in the browser:
-            Rain on glass, Wind, Lo-fi radio and Cafe murmur. No audio files, no
-            downloads. The Lo-fi radio layer is a little cozy lo-fi track
-            (electric-piano chords, soft bass, boom-bap drums) generated live by
-            the app, and Cafe murmur is synthesized background chatter. Pick a
-            preset or mix the four layers and volume yourself. With "Focus rain"
-            ticked it starts with Focus Mode and stops when the timer session
-            ends. (First activation takes about a second while the lo-fi track
-            and chatter are generated.)
+            Rain on glass, Wind, Lo-fi radio and Fireplace. No audio files, no
+            downloads. Lo-fi radio is a 3-track playlist (Rainy Window, Late
+            Study, Slow Sunday - each ~40 seconds of electric-piano chords, soft
+            bass, boom-bap drums and vinyl dust) generated live by the app and
+            cycled automatically; the first track renders on first click (a
+            second or two) and the other two finish rendering in the background.
+            Fireplace is a synthesized crackle of embers over a warm low roar.
+            Presets: Rain on the window, Cozy night (more lo-fi, less wind) and
+            Fireside, or mix the four layers and volume yourself. With "Focus
+            rain" ticked the rain mix starts with Focus Mode and stops when the
+            timer session ends.
   COSMETIC  (the "Cosmetic" tab; Desk Drawer + Decorate chat)
             Everything starts OFF so the desktop is clean - just Lily, nothing
             to untick while orbiting. Turn on only what you like:
@@ -404,17 +407,19 @@ to open a panel with six tabs:
               original blue/black.
             - Chat: "Show message timestamps" (small time under each bubble,
               restored history included; on by default).
-  STUDY     Parallel play: while Focus Mode is running Lily settles into her
-            working pose (journaling, hands resting low) and stands back up when
-            the focus block ends (only if you aren't in Free Spirit mode).
-            Read with me: "Choose a document..." (PDF, txt, md, html, docx...)
+  STUDY     Read with me: "Choose a document..." (PDF, txt, md, html, docx...)
             -> she reads it aloud in your chosen voice at normal (1.0x) speed,
             chunk by chunk. Controls: rewind 5 seconds, play/pause, forward
-            5 seconds, and a YouTube-style player bar - click anywhere on it to
-            jump to that part (after she finishes you can click back and she
-            re-reads from there). Your place is bookmarked on this PC and resumes
-            next time. "Chat about this" sends the current excerpt to chat so you
-            can talk about it. "Unload" clears the book.
+            5 seconds, and a YouTube-style player bar - click anywhere on it, or
+            grab it and drag back/forward, to jump to that part (after she
+            finishes you can click/drag back and she re-reads from there). Your
+            place is bookmarked automatically on this PC and resumes next time.
+            "Bookmarks" (beside "Chat about this") lets you add your own
+            timestamped notes: type a note (optional), press "Bookmark here",
+            then jump to a bookmark or delete it with its x. "Chat about this"
+            sends the current excerpt to chat so you can talk about it. "Unload"
+            clears the book (and its bookmarks).
+            Lily's seated/Journaling poses are on her right-click Pose menu.
   DOODLES   Lily's sketchbook: "New doodle" makes her doodle something small
             (drawn live as an SVG shape - no images saved, no GPU). Click any
             sketch to send it to chat as a sticker. "Lily can send doodles?" is
@@ -435,7 +440,13 @@ Notes:
   (STEP 2), like the rest of chat. Props/roommates need the desktop app.
 - "Our Year" is desktop-only (it opens the file with your default viewer).
 - The notes layer never logs your note text: the backend log records counts only.
-- The honesty rule is now part of the persona starter text and both Modelfiles.
+- The honesty rule is now part of the persona starter text and both Modelfiles,
+  and the backend always attaches a short honesty guardrail to the system field
+  for every model/persona: if you claim something strange or impossible (an
+  animal living on the moon, a made-up phone feature), Lily should say she is
+  confused / does not think that is real and ask you to explain instead of
+  playing along or inventing facts. Prompt-level steer only - tiny local GGUFs
+  can still slip, so call her out when she does.
   Existing installs: add the honesty sentences to your persona prompt (the
   "Load example" button in the personality window has the new text), and rebuild
   a Modelfile model with:  ollama create lily-g4b -f Modelfile.lily-g4b
@@ -455,22 +466,6 @@ default-style voice; Nano is there to A/B for yourself.
 - Do not re-run setup-chatterbox.ps1 on a PC where Nano is already working - it
   would overwrite the patched package.
 - Nano is desktop-only for now; the phone app still uses Turbo/PocketTTS.
-
-LILY HANGOUT (LOCAL 360 ROOM VIEWER, EARLY)
--------------------------------------------
-A local 360-degree room viewer for your phone + Cardboard headset, served by the
-backend at http://localhost:3001/hangout/ - loopback-only by design. Plug the
-phone in with USB debugging on, then run:
-   adb reverse tcp:3001 tcp:3001
-and open http://localhost:3001/hangout/ in the phone's browser (Chrome/Firefox).
-Pick from five rooms, look around with the gyroscope or by dragging, tap
-"Cardboard" for the side-by-side stereo split, "Ambience" for the room's
-procedural sound (rain on the balcony, lamp crackle in the living room...),
-and "Recenter"/fullscreen as needed. Nothing is exposed on Wi-Fi/LAN and the
-phone never talks to any CDN: the PC serves static files, the phone renders.
-The 3D Lily avatar, her voice and controller input come in later milestones.
-
-
 
 QUICK SUMMARY (WHAT TO TYPE AFTER A REBOOT)
 -------------------------------------------

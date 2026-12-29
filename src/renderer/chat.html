@@ -106,7 +106,7 @@
             <input type="checkbox" id="ambience-focus-auto" checked />
             <span><b>Focus rain</b><small>Start the rain mix when Focus Mode starts, stop it when the timer stops.</small></span>
           </label>
-          <div class="extras-note">Everything is synthesized live in the browser - rain, wind, a tiny lo-fi radio track and café chatter (no files, no downloads).</div>
+          <div class="extras-note">Everything is synthesized live in the browser - rain, wind, a 3-track lo-fi radio playlist and a crackling fireplace (no files, no downloads).</div>
         </section>
 
         <!-- ---------------- Cosmetic: Desk Drawer + roommates + chat theme + timestamps ----- -->
@@ -142,14 +142,8 @@
           <label class="extras-check"><input type="checkbox" id="timestamps-toggle" checked /><span><b>Show message timestamps</b><small>Small time under each chat bubble (desktop chat).</small></span></label>
         </section>
 
-        <!-- ---------------- Study: Parallel Play + Read with me ------------ -->
+        <!-- ---------------- Study: Read with me ---------------------------- -->
         <section id="extras-tab-study" class="extras-panel-section hidden">
-          <div class="extras-title">Study with me</div>
-          <label class="extras-check">
-            <input type="checkbox" id="parallel-play-toggle" checked />
-            <span><b>Parallel play</b><small>While Focus Mode is running, Lily settles into a working pose and keeps chatter minimal until the timer ends.</small></span>
-          </label>
-          <div class="extras-note">Focus Mode itself is still on Lily's right-click menu (it owns the timer).</div>
           <div class="extras-title">Read with me</div>
           <div class="extras-row">
             <button type="button" id="reader-pick" class="extras-btn">Choose a document…</button>
@@ -162,16 +156,24 @@
             <span id="reader-progress">0 / 0</span>
           </div>
           <div id="reader-player" class="reader-player">
-            <div id="reader-bar" class="reader-bar" role="slider" tabindex="0" aria-label="Reading position" title="Click anywhere to jump there (or use ⏪ / ⏩ for 5 seconds)">
+            <div id="reader-bar" class="reader-bar" role="slider" tabindex="0" aria-label="Reading position" title="Click or drag to jump there (or use ⏪ / ⏩ for 5 seconds)">
               <div id="reader-bar-fill" class="reader-bar-fill"></div>
               <div id="reader-bar-knob" class="reader-bar-knob"></div>
             </div>
             <div id="reader-time" class="reader-time">0:00 / 0:00</div>
           </div>
-          <div id="reader-text" class="reader-text">Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Click the bar to jump anywhere, ⏪ / ⏩ to skip 5 seconds. Your place is bookmarked.</div>
+          <div id="reader-text" class="reader-text">Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Drag or click the bar to jump anywhere, ⏪ / ⏩ to skip 5 seconds. Your place is bookmarked automatically — add your own timestamped notes under Bookmarks.</div>
           <div class="extras-row">
             <button type="button" id="reader-chat" class="extras-btn" disabled>Chat about this</button>
+            <button type="button" id="reader-bookmarks-btn" class="extras-btn" disabled>Bookmarks</button>
             <button type="button" id="reader-clear" class="extras-btn">Unload</button>
+          </div>
+          <div id="reader-bookmarks" class="hidden">
+            <div class="reader-bm-add">
+              <input type="text" id="reader-bm-note" maxlength="200" placeholder="note for this spot (optional)…" aria-label="Bookmark note" />
+              <button type="button" id="reader-bm-add" class="extras-btn" disabled>Bookmark here</button>
+            </div>
+            <div id="reader-bm-list"></div>
           </div>
           <div id="reader-status" class="extras-note"></div>
         </section>

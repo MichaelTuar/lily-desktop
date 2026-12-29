@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld('lilyChat', {
   openVoicesFolder: () => ipcRenderer.send('voice:open-folder'),
   // Read a file the user attached in the chat (bytes only, never a path).
   extractAttachment: (payload) => ipcRenderer.invoke('chat:extract-attachment', payload),
-  // ---- Lily's extras (✨ button): Desk Drawer / roommates / parallel-play prefs ----
+  // ---- Lily's extras (✨ button): Desk Drawer / roommates prefs ----
   // Only whitelisted ids/booleans are honoured on the main side.
   getExtrasPrefs: () => ipcRenderer.invoke('extras:get-prefs'),
   setExtrasPrefs: (prefs) => ipcRenderer.invoke('extras:set-prefs', prefs || {}),

@@ -2,30 +2,75 @@
 // live in the browser with WebAudio / plain JS DSP: no audio files, no
 // downloads, no network, works offline.
 //
-// Layers (v2, after beta-test feedback):
+// Layers (v3, second beta-test pass):
 //   rain  Rain on glass        filtered noise + slow breathing lowpass
 //   wind  Wind                 low warm wash + occasional soft gusts
-//   lofi  Lo-fi radio          a tiny generative lo-fi track (electric-piano
-//                              chords, soft bass, boom-bap drums, vinyl dust)
-//                              rendered once into a seamless 4-bar loop
-//   cafe  Café murmur          formant-synthesized background chatter (several
-//                              distant "voices" babbling in syllables)
+//   lofi  Lo-fi radio          a 3-track generative lo-fi playlist (each track
+//                              ~40 s, rendered lazily, cycles A -> B -> C):
+//                              electric-piano chords, melody, soft bass,
+//                              boom-bap drums, vinyl dust, warm lowpass
+//   fire  Fireplace            crackling embers + warm low roar (the old
+//                              "Café murmur" chatter was retired: it sounded
+//                              like villagers from a cozy game, not a café)
 //
-// The Hangout rooms keep their own lightweight per-room amobience copy.
+// The Hangout rooms keep their own lightweight per-room ambience copy.
 
 export const AMBIENCE_LAYERS = [
   ['rain', 'Rain on glass'],
   ['wind', 'Wind'],
   ['lofi', 'Lo-fi radio'],
-  ['cafe', 'Café murmur'],
+  ['fire', 'Fireplace'],
 ];
 
 export const AMBIENCE_PRESETS = [
-  { id: 'off', name: 'Off', mix: { rain: 0, wind: 0, lofi: 0, cafe: 0 } },
-  { id: 'rain', name: 'Rain on the window', mix: { rain: 0.85, wind: 0.12, lofi: 0.35, cafe: 0 } },
-  { id: 'cozy', name: 'Cozy night', mix: { rain: 0.1, wind: 0.55, lofi: 0.45, cafe: 0 } },
-  { id: 'cafe', name: 'Café murmur', mix: { rain: 0.15, wind: 0, lofi: 0.25, cafe: 0.75 } },
-  { id: 'focus', name: 'Focus rain', mix: { rain: 0.7, wind: 0.1, lofi: 0.3, cafe: 0 } },
+  { id: 'off', name: 'Off', mix: { rain: 0, wind: 0, lofi: 0, fire: 0 } },
+  { id: 'rain', name: 'Rain on the window', mix: { rain: 0.85, wind: 0.12, lofi: 0.35, fire: 0 } },
+  // Cozy night: less wind, more lo-fi radio, a touch of fireplace for warmth.
+  { id: 'cozy', name: 'Cozy night', mix: { rain: 0.08, wind: 0.22, lofi: 0.70, fire: 0.18 } },
+  { id: 'fireside', name: 'Fireside', mix: { rain: 0.08, wind: 0.05, lofi: 0.25, fire: 0.85 } },
+];
+
+// Three different little lo-fi tunes so the radio doesn't drive anyone insane.
+export const LOFI_TRACKS = [
+  {
+    name: 'Rainy Window',
+    bpm: 72,
+    seed: 20261229,
+    swing: 0.085,
+    chords: [
+      [53, 57, 60, 64, 67], // Fmaj9
+      [52, 55, 59, 62, 66], // Em9
+      [50, 53, 57, 60, 64], // Dm9
+      [48, 52, 55, 59, 62], // Cmaj9
+    ],
+    roots: [41, 40, 38, 36],
+  },
+  {
+    name: 'Late Study',
+    bpm: 66,
+    seed: 771029,
+    swing: 0.1,
+    chords: [
+      [57, 60, 64, 67, 71], // Am9
+      [53, 57, 60, 64, 67], // Fmaj9
+      [48, 52, 55, 59, 62], // Cmaj9
+      [52, 55, 59, 62, 66], // Em9
+    ],
+    roots: [45, 41, 36, 40],
+  },
+  {
+    name: 'Slow Sunday',
+    bpm: 76,
+    seed: 424242,
+    swing: 0.07,
+    chords: [
+      [50, 53, 57, 60, 64], // Dm9
+      [46, 50, 53, 57, 60], // Bbmaj9
+      [41, 45, 48, 52, 55], // Fmaj9
+      [43, 46, 50, 53, 57], // Gm9
+    ],
+    roots: [38, 34, 41, 43],
+  },
 ];
 
 const TAU = Math.PI * 2;
@@ -59,22 +104,24 @@ function makeNoiseBuffer(ctx, seconds, brown) {
 }
 
 // ---------------------------------------------------------------------------
-// Lo-fi radio: a small generative track rendered to a seamless stereo loop.
-// 72 bpm, 4 bars: Fmaj7 | Em7 | Dm7 | Cmaj7. Electric-piano chords with a
-// short melodic echo, round bass, soft boom-bap kick/snare, swung hats and
-// vinyl crackle, all gently low-passed. Pure JS DSP (no WebAudio nodes) so it
-// can be unit-tested in Node too.
+// Lo-fi radio: a small generative track rendered to a stereo buffer. Each
+// track is 12 bars (three passes over a 4-bar progression) with a little
+// melody / drum variation between passes so it feels like a song, not a
+// 13-second ringtone. Pure JS DSP (no WebAudio nodes) so it can be tested in
+// Node too. Returns { L, R, seconds, track, name }.
 // ---------------------------------------------------------------------------
-export function synthLofi(sampleRate) {
+export function synthLofi(sampleRate, trackIndex = 0) {
   const sr = sampleRate || 44100;
-  const bpm = 72;
+  const idx = ((Math.floor(Number(trackIndex) || 0) % LOFI_TRACKS.length) + LOFI_TRACKS.length) % LOFI_TRACKS.length;
+  const def = LOFI_TRACKS[idx];
+  const bpm = def.bpm;
   const beat = 60 / bpm;
-  const bars = 4;
-  const seconds = bars * 4 * beat; // ~13.33 s loop
+  const bars = 12;
+  const seconds = bars * 4 * beat; // ~38-44 s per track
   const len = Math.round(seconds * sr);
   const L = new Float32Array(len);
   const R = new Float32Array(len);
-  const rnd = makeRng(20261229);
+  const rnd = makeRng(def.seed);
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const add = (i, l, r) => {
     let k = i % len;
@@ -166,39 +213,50 @@ export function synthLofi(sampleRate) {
     }
   };
 
-  const chords = [
-    [53, 57, 60, 64, 67], // Fmaj9
-    [52, 55, 59, 62, 66], // Em9
-    [50, 53, 57, 60, 64], // Dm9
-    [48, 52, 55, 59, 62], // Cmaj9
-  ];
-  const roots = [41, 40, 38, 36]; // F2, E2, D2, C2
+  const chords = def.chords;
+  const roots = def.roots;
 
   for (let b = 0; b < bars; b++) {
     const t0 = b * 4 * beat;
-    const chord = chords[b];
+    const chord = chords[b % 4];
+    const root = roots[b % 4];
+    const rep = Math.floor(b / 4); // 0, 1, 2: three passes with variation
+    const strumAmp = rep === 0 ? 1 : rep === 1 ? 0.94 : 1.04;
     // Struck/strummed e-piano chord on beat 1 (humanized).
     for (let nIdx = 0; nIdx < chord.length; nIdx++) {
       const strum = nIdx * 0.016 + (rnd() - 0.5) * 0.007;
-      epNote(t0 + strum, chord[nIdx], 3.4, nIdx === 0 ? 0.075 : 0.062, (nIdx - 2) * 0.22);
+      epNote(t0 + strum, chord[nIdx], 3.4, (nIdx === 0 ? 0.075 : 0.062) * strumAmp, (nIdx - 2) * 0.22);
     }
-    // Soft little melody / echo notes on beats 3 and 4& (top chord tones, octave up).
-    epNote(t0 + 2 * beat + (rnd() - 0.5) * 0.012, chord[(b % 2) ? 3 : 2] + 12, 1.7, 0.036, (b % 2) ? -0.25 : 0.25);
-    epNote(t0 + 3.5 * beat + (rnd() - 0.5) * 0.012, chord[(b % 2) ? 4 : 3] + 12, 1.2, 0.03, (b % 2) ? 0.3 : -0.2);
+    // Soft melody / echo notes on beats 3 and 4& (chord tones, octave up),
+    // with a different note picked on each pass so the tune evolves.
+    const melA = chord[(b + rep) % 5] + 12;
+    const melB = chord[(b + rep + 2) % 5] + 12;
+    epNote(t0 + 2 * beat + (rnd() - 0.5) * 0.012, melA, 1.7, 0.036, (b % 2) ? -0.25 : 0.25);
+    epNote(t0 + 3.5 * beat + (rnd() - 0.5) * 0.012, melB, 1.2, 0.03, (b % 2) ? 0.3 : -0.2);
+    if (rep === 2) {
+      // Third pass gets a little extra answer note.
+      epNote(t0 + 1.5 * beat + (rnd() - 0.5) * 0.012, chord[(b + 1) % 5] + 12, 0.9, 0.024, (b % 2) ? 0.22 : -0.22);
+    }
     // Round bass: root on 1, fifth-ish pickup on 3&.
-    bassNote(t0, roots[b], 1.8, 0.17);
-    bassNote(t0 + 2.5 * beat, roots[b] + 7, 1.15, 0.115);
+    bassNote(t0, root, 1.8, 0.17);
+    bassNote(t0 + 2.5 * beat, root + 7, 1.15, 0.115);
     // Boom-bap drums.
     kick(t0, 0.36);
     kick(t0 + 2 * beat, 0.31);
-    if (b % 2 === 1) kick(t0 + 2.75 * beat, 0.15);
+    if (b % 2 === 1 || rep === 2) kick(t0 + 2.75 * beat, 0.15);
     snare(t0 + 1 * beat, 0.125);
     snare(t0 + 3 * beat, 0.125);
+    if (rep === 2 && b === bars - 1) snare(t0 + 3.5 * beat, 0.075); // end-of-phrase ghost
     for (let h = 0; h < 8; h++) {
-      if (h === 7 && b % 2 === 0) continue;
-      const swing = (h % 2 === 0) ? 0 : 0.085 * beat;
+      if (h === 7 && b % 2 === 0 && rep !== 2) continue;
+      const swing = (h % 2 === 0) ? 0 : def.swing * beat;
       const a = ((h % 2 === 0) ? 0.03 : 0.018) * (0.8 + rnd() * 0.5);
       hat(t0 + h * 0.5 * beat + swing + (rnd() - 0.5) * 0.006, a);
+    }
+    if (rep >= 1) {
+      // Extra swung 16th ghost hat for a bit more groove on later passes.
+      hat(t0 + 1.75 * beat + (rnd() - 0.5) * 0.006, 0.013);
+      hat(t0 + 3.25 * beat + (rnd() - 0.5) * 0.006, 0.011);
     }
   }
 
@@ -230,82 +288,92 @@ export function synthLofi(sampleRate) {
   }
   const g = peak > 0 ? 0.62 / peak : 1;
   for (let k = 0; k < len; k++) { L[k] *= g; R[k] *= g; }
-  return { L, R, seconds };
+  // Tiny edge fades so moving between tracks never clicks.
+  const fade = Math.min(Math.floor(len / 4), Math.floor(0.02 * sr));
+  for (let k = 0; k < fade; k++) {
+    const e = k / fade;
+    L[k] *= e; R[k] *= e;
+    L[len - 1 - k] *= e; R[len - 1 - k] *= e;
+  }
+  return { L, R, seconds, track: idx, name: def.name };
 }
 
 // ---------------------------------------------------------------------------
-// Café murmur: formant-synthesized background chatter — several distant
-// "voices" producing syllable-shaped vowels (glottal-ish harmonics through two
-// resonant formant filters), random pauses, stereo spread, room tone. Sounds
-// like muffled people talking in the next room rather than rain.
+// Fireplace: crackling embers + a warm low roar. Replaces the old Café murmur
+// chatter layer (it was cute, but it sounded like game villagers gossiping).
+// Pure JS DSP, ~12 s loopable bed, generated once into an AudioBuffer.
 // ---------------------------------------------------------------------------
-export function synthCafe(sampleRate) {
+export function synthFire(sampleRate) {
   const sr = sampleRate || 44100;
-  const seconds = 7;
+  const seconds = 12;
   const len = Math.round(seconds * sr);
   const L = new Float32Array(len);
   const R = new Float32Array(len);
-  const rnd = makeRng(424242);
+  const rnd = makeRng(880123);
   const add = (i, l, r) => {
     let k = i % len;
     if (k < 0) k += len;
     L[k] += l;
     R[k] += r;
   };
-  const vowels = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870], [660, 1720], [440, 1020], [640, 1190]];
-  const speakers = [
-    { f0: 110, pan: -0.55, amp: 0.55, rate: 4.0 },
-    { f0: 138, pan: 0.38, amp: 0.6, rate: 4.6 },
-    { f0: 162, pan: -0.22, amp: 0.45, rate: 4.3 },
-    { f0: 202, pan: 0.62, amp: 0.4, rate: 4.9 },
-    { f0: 94, pan: 0.08, amp: 0.5, rate: 3.7 },
-  ];
 
-  for (const sp of speakers) {
-    let t = rnd() * 1.2;
-    while (t < seconds) {
-      // Breathing pauses between phrases.
-      const pauseChance = 0.18 + (sp.rate > 4.4 ? 0.05 : 0);
-      if (rnd() < pauseChance) { t += 0.25 + rnd() * 1.0; continue; }
-      // A syllable (sometimes two quick ones in a row).
-      const dur = 0.1 + rnd() * 0.16;
-      const vowel = vowels[Math.floor(rnd() * vowels.length)];
-      const f1s = vowel[0] * (0.85 + rnd() * 0.3);
-      const f2s = vowel[1] * (0.85 + rnd() * 0.3);
-      const f0s = sp.f0 * (0.88 + rnd() * 0.28);
-      const glide = (rnd() - 0.5) * 0.16;
-      const amp = sp.amp * (0.5 + rnd() * 0.55);
-      const r1 = 0.94, c1 = 2 * r1 * Math.cos(TAU * f1s / sr), cr1 = r1 * r1;
-      const r2 = 0.955, c2 = 2 * r2 * Math.cos(TAU * f2s / sr), cr2 = r2 * r2;
-      let y1a = 0, y1b = 0, y2a = 0, y2b = 0;
-      let phase = rnd() * TAU;
-      const i0 = Math.floor(t * sr);
-      const n = Math.floor(dur * sr);
-      const pL = Math.cos((sp.pan + 1) * Math.PI / 4);
-      const pR = Math.sin((sp.pan + 1) * Math.PI / 4);
-      for (let k = 0; k < n; k++) {
-        const u = k / n;
-        const env = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.12)), 0.8);
-        phase += TAU * f0s * (1 + glide * u) / sr;
-        let src = 0;
-        for (let h = 1; h <= 8; h++) src += Math.sin(h * phase) / Math.pow(h, 1.3);
-        src = src * 0.32 + (rnd() * 2 - 1) * 0.05;
-        const o1 = (1 - r1) * src + c1 * y1a - cr1 * y1b; y1b = y1a; y1a = o1;
-        const o2 = (1 - r2) * src + c2 * y2a - cr2 * y2b; y2b = y2a; y2a = o2;
-        const s = (o1 + o2 * 0.5) * env * amp;
-        add(i0 + k, s * pL, s * pR);
-      }
-      t += dur + 0.02 + rnd() * 0.06;
+  // Warm low roar: brown-ish noise through a small lowpass, gently breathing.
+  let bL = 0, bR = 0, lpL = 0, lpR = 0;
+  const lpA = 1 - Math.exp(-TAU * 240 / sr);
+  for (let k = 0; k < len; k++) {
+    const wL = rnd() * 2 - 1;
+    const wR = rnd() * 2 - 1;
+    bL = (bL + 0.02 * wL) / 1.02;
+    bR = (bR + 0.02 * wR) / 1.02;
+    lpL += lpA * (bL * 3.2 - lpL);
+    lpR += lpA * (bR * 3.2 - lpR);
+    // Integer number of cycles across the loop -> seamless edge.
+    const breathe = 0.8 + 0.2 * Math.sin((k / len) * TAU * 3);
+    const hiss = (rnd() * 2 - 1) * 0.0016;
+    L[k] += lpL * 0.34 * breathe + hiss;
+    R[k] += lpR * 0.34 * breathe + hiss;
+  }
+
+  // Ember pops: short noisy ticks with a little body resonance, random pan.
+  const pop = (at, amp, decaySec, f) => {
+    const n = Math.floor(decaySec * sr);
+    if (n < 2) return;
+    const pan = rnd() * 2 - 1;
+    const pL = Math.cos((pan + 1) * Math.PI / 4);
+    const pR = Math.sin((pan + 1) * Math.PI / 4);
+    let prev = 0;
+    for (let j = 0; j < n; j++) {
+      const w = rnd() * 2 - 1;
+      const hp = w - prev * 0.78;
+      prev = w;
+      const env = Math.exp(-j / (n * 0.32)) * Math.min(1, j / 12);
+      const body = Math.sin(TAU * f * j / sr) * Math.exp(-j / (n * 0.16)) * 0.45;
+      const s = (hp * 0.65 + body) * env * amp;
+      add(at + j, s * pL, s * pR);
+    }
+  };
+
+  const popCount = Math.floor(seconds * 15);
+  for (let p = 0; p < popCount; p++) {
+    const at = Math.floor(rnd() * len);
+    const amp = 0.05 + Math.pow(rnd(), 2) * 0.34;
+    const decaySec = 0.003 + rnd() * 0.014;
+    const f = 1400 + rnd() * 2800;
+    pop(at, amp, decaySec, f);
+  }
+  // A few little snapping clusters (a knot in the wood catching).
+  const clusters = Math.max(1, Math.floor(seconds * 0.9));
+  for (let c = 0; c < clusters; c++) {
+    const base = Math.floor(rnd() * len);
+    const count = 3 + Math.floor(rnd() * 4);
+    for (let q = 0; q < count; q++) {
+      const off = Math.floor(rnd() * 0.14 * sr);
+      pop(base + off, 0.06 + rnd() * 0.16, 0.003 + rnd() * 0.007, 1800 + rnd() * 2400);
     }
   }
 
-  // Distant room tone.
-  for (let k = 0; k < len; k++) {
-    L[k] += (rnd() * 2 - 1) * 0.012;
-    R[k] += (rnd() * 2 - 1) * 0.012;
-  }
-  // Muffle (lowpass ~3400 Hz) + normalize to a gentle bed.
-  const a = 1 - Math.exp(-TAU * 3400 / sr);
+  // Gentle muffle on the extreme highs + normalize to a cozy bed level.
+  const a = 1 - Math.exp(-TAU * 5200 / sr);
   let yL = 0, yR = 0, peak = 0;
   for (let k = 0; k < len; k++) {
     yL += a * (L[k] - yL); L[k] = yL;
@@ -314,7 +382,7 @@ export function synthCafe(sampleRate) {
     if (al > peak) peak = al;
     if (ar > peak) peak = ar;
   }
-  const g = peak > 0 ? 0.55 / peak : 1;
+  const g = peak > 0 ? 0.5 / peak : 1;
   for (let k = 0; k < len; k++) { L[k] *= g; R[k] *= g; }
   return { L, R, seconds };
 }
@@ -335,12 +403,14 @@ export function createAmbienceEngine() {
   let gustTimer = null;
   let disposed = false;
   const state = {
-    version: 2,
+    version: 3,
     enabled: false,
     preset: 'rain',
-    mix: { rain: 0.85, wind: 0.12, lofi: 0.35, cafe: 0 },
+    mix: { rain: 0.85, wind: 0.12, lofi: 0.35, fire: 0 },
     volume: 0.5,
+    lofiTrack: null,
   };
+  const lofiPlayer = { buffers: [], current: -1, src: null, timers: [] };
 
   function noiseSource(buffer, loop = true) {
     const src = ctx.createBufferSource();
@@ -356,6 +426,49 @@ export function createAmbienceEngine() {
     g.gain.value = depth;
     osc.connect(g).connect(target);
     osc.start();
+  }
+
+  function playLofiTrack(idx) {
+    if (!ctx || !layers) return;
+    const n = LOFI_TRACKS.length;
+    const k = ((idx % n) + n) % n;
+    const buf = lofiPlayer.buffers[k];
+    if (!buf) return;
+    if (lofiPlayer.src) {
+      try { lofiPlayer.src.onended = null; lofiPlayer.src.stop(); } catch (e) {}
+      try { lofiPlayer.src.disconnect(); } catch (e) {}
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(layers.lofi);
+    lofiPlayer.src = src;
+    lofiPlayer.current = k;
+    state.lofiTrack = { index: k, name: LOFI_TRACKS[k].name };
+    src.onended = () => {
+      if (disposed) return;
+      const next = (k + 1) % n;
+      if (lofiPlayer.buffers[next]) playLofiTrack(next);
+      else playLofiTrack(k);
+    };
+    try { src.start(); } catch (e) {}
+  }
+
+  // Render the remaining playlist tracks a little after the first one starts,
+  // so the first ambience click stays snappy (one track, ~1.5-2 s).
+  function scheduleLofiRest() {
+    for (let k = 1; k < LOFI_TRACKS.length; k++) {
+      if (lofiPlayer.buffers[k] || lofiPlayer.timers[k]) continue;
+      lofiPlayer.timers[k] = setTimeout(() => {
+        lofiPlayer.timers[k] = null;
+        if (disposed || !ctx || lofiPlayer.buffers[k]) return;
+        try {
+          lofiPlayer.buffers[k] = floatBufferToAudio(ctx, (sr) => synthLofi(sr, k));
+          if (lofiPlayer.current === k - 1) {
+            // Current track is ending soon? onended will pick it up on its own.
+          }
+        } catch (e) { /* track stays unavailable; the playlist skips it */ }
+      }, 900 + k * 1800);
+    }
   }
 
   function build() {
@@ -374,7 +487,7 @@ export function createAmbienceEngine() {
     burstBuffer = makeNoiseBuffer(ctx, 0.07, false);
 
     const mk = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(master); return g; };
-    const out = { rain: mk(), wind: mk(), lofi: mk(), cafe: mk() };
+    const out = { rain: mk(), wind: mk(), lofi: mk(), fire: mk() };
     layers = out;
 
     // --- rain: bright hiss shaped into soft glass-taps; slow LFOs breathe it.
@@ -395,35 +508,38 @@ export function createAmbienceEngine() {
     // --- wind: low warm wash with slow swell + occasional softer gusts.
     const windSrc = noiseSource(brown);
     const windLP = ctx.createBiquadFilter(); windLP.type = 'lowpass'; windLP.frequency.value = 520; windLP.Q.value = 0.5;
-    const windG = ctx.createGain(); windG.gain.value = 0.7;
-    lfo(0.31, 0.12, windG.gain);
+    const windG = ctx.createGain(); windG.gain.value = 0.6;
+    lfo(0.31, 0.1, windG.gain);
     lfo(0.07, 190, windLP.frequency);
     windSrc.connect(windLP).connect(windG).connect(out.wind);
     windSrc.start();
 
-    // --- lo-fi radio: a tiny generative track rendered once into a loop.
+    // --- lo-fi radio: 3-track generative playlist (first track now, rest soon).
     try {
-      const lofiSrc = noiseSource(floatBufferToAudio(ctx, synthLofi));
-      const lofiG = ctx.createGain(); lofiG.gain.value = 0.9;
-      lofiSrc.connect(lofiG).connect(out.lofi);
-      lofiSrc.start();
+      if (!lofiPlayer.buffers[0]) lofiPlayer.buffers[0] = floatBufferToAudio(ctx, (sr) => synthLofi(sr, 0));
+      playLofiTrack(0);
+      scheduleLofiRest();
     } catch (e) { /* synth failed: layer stays silent, other layers still work */ }
 
-    // --- café murmur: synthesized background chatter loop.
+    // --- fireplace: crackling embers + warm low roar loop.
     try {
-      const cafeSrc = noiseSource(floatBufferToAudio(ctx, synthCafe));
-      const cafeG = ctx.createGain(); cafeG.gain.value = 0.95;
-      cafeSrc.connect(cafeG).connect(out.cafe);
-      cafeSrc.start();
+      const fireSrc = noiseSource(floatBufferToAudio(ctx, synthFire));
+      const fireG = ctx.createGain(); fireG.gain.value = 0.95;
+      fireSrc.connect(fireG).connect(out.fire);
+      fireSrc.start();
     } catch (e) { /* synth failed: layer stays silent */ }
 
     apply();
     return true;
   }
 
+  function mixSum() {
+    return Object.values(state.mix).reduce((a, b) => a + (Number(b) || 0), 0);
+  }
+
   function apply() {
     if (!ctx) return;
-    const anyMix = state.enabled && (state.mix.rain + state.mix.wind + state.mix.lofi + state.mix.cafe) > 0.02;
+    const anyMix = state.enabled && mixSum() > 0.02;
     const now = ctx.currentTime;
     const target = anyMix ? state.volume * 0.85 : 0;
     try { master.gain.cancelScheduledValues(now); } catch (e) {}
@@ -471,7 +587,7 @@ export function createAmbienceEngine() {
   }
 
   const api = {
-    // Presets: off | rain | cozy | cafe | focus (or 'custom' after editing a slider)
+    // Presets: off | rain | cozy | fireside (or 'custom' after editing a slider)
     setPreset(id) {
       const p = AMBIENCE_PRESETS.find((x) => x.id === id);
       if (!p) return api.getState();
@@ -497,16 +613,27 @@ export function createAmbienceEngine() {
       if (!Object.prototype.hasOwnProperty.call(state.mix, layer)) return api.getState();
       state.mix[layer] = clamp01(v);
       state.preset = 'custom';
-      state.enabled = state.mix.rain + state.mix.wind + state.mix.lofi + state.mix.cafe > 0.02;
+      state.enabled = mixSum() > 0.02;
       if (state.enabled) { if (build()) apply(); } else apply();
       return api.getState();
     },
     getState() {
-      return { version: 2, enabled: state.enabled, preset: state.preset, mix: { ...state.mix }, volume: state.volume };
+      return {
+        version: 3,
+        enabled: state.enabled,
+        preset: state.preset,
+        mix: { ...state.mix },
+        volume: state.volume,
+        lofiTrack: state.lofiTrack ? { ...state.lofiTrack } : null,
+        lofiTracks: LOFI_TRACKS.length,
+      };
     },
     dispose() {
       disposed = true;
       if (gustTimer) { clearTimeout(gustTimer); gustTimer = null; }
+      for (const t of lofiPlayer.timers) { if (t) clearTimeout(t); }
+      lofiPlayer.timers = [];
+      if (lofiPlayer.src) { try { lofiPlayer.src.onended = null; lofiPlayer.src.stop(); } catch (e) {} lofiPlayer.src = null; }
       try { if (ctx) ctx.close(); } catch (e) {}
       ctx = null; layers = null; master = null;
     },

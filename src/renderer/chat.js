@@ -3,7 +3,7 @@
 // Voice: custom voices from the project's voices/ folder, spoken offline by
 // PocketTTS through the backend; replies play as audio while Lily talks.
 // Extras (the ✨ button under the gear): sticky notes + routines, rain
-// ambience, Desk Drawer + roommates, Study (parallel play + Read with me),
+// ambience, Desk Drawer + roommates, Study (Read with me),
 // doodles + doodle picker, and keepsakes (Question Jar, diary replies, Our
 // Year) live in ./extras.js; the doodle shapes live in ./doodles.js.
 import { DOODLES, createDoodleSvg, splitDoodleTokens, doodleLabel } from './doodles.js';
@@ -2381,7 +2381,7 @@ function init() {
   initStudyBar();
   pushVoiceState();
   // Lily's extras (✨ button under the gear): notes + routines, rain ambience,
-  // Desk Drawer + roommates, Study (parallel play + Read with me), sketchbook
+  // Desk Drawer + roommates, Study (Read with me), sketchbook
   // + doodle picker, and keepsakes (Question Jar, diary replies, Our Year).
   extrasController = initExtras({
     bridge,

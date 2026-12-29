@@ -63,7 +63,7 @@ const scene = new THREE.Scene();
 // Three.js geometry plus the two existing pet VRM files. desk.group is added
 // once and deliberately survives avatar swaps (disposeAvatar skips it).
 const desk = {
-  config: { props: [], pets: { mochi: false, lumi: false }, plantScale: 1, parallelPlay: true },
+  config: { props: [], pets: { mochi: false, lumi: false }, plantScale: 1 },
   group: new THREE.Group(),
   props: {},   // id -> { root, ...userData }
   pets: { mochi: { loaded: false, loading: false }, lumi: { loaded: false, loading: false } },
@@ -433,7 +433,6 @@ if (desktop && desktop.onCommand) {
         props: Array.isArray(c.props) ? c.props.filter((p) => DESK_PROP_IDS.includes(p)) : [],
         pets: { mochi: !!(c.pets && c.pets.mochi), lumi: !!(c.pets && c.pets.lumi) },
         plantScale: Math.max(0.4, Math.min(1.4, Number(c.plantScale) || 1)),
-        parallelPlay: c.parallelPlay !== false,
       };
       syncDesk();
       log('desk config -> [' + desk.config.props.join(',') + '] pets: '
@@ -2995,10 +2994,11 @@ function poseJournaling(st, rig) {
   poseFoot(st, rig, 'right', new THREE.Vector3(-0.10, -0.30, 0.94));
   const k0 = poseKinematics(rig, st);
   const hipP = k0.P.hips ? rig.toAvatar(k0.P.hips) : new THREE.Vector3(0, 0.5 * scale, 0);
-  // Hands rest low in her lap (beta-test fix: the old offsets held them too high
-  // and looked awkward). Page hand slightly forward-left, writing hand near it.
-  const pageL = hipP.clone().add(new THREE.Vector3(0.09 * scale, 0.20 * scale, 0.25 * scale));
-  const writeR = hipP.clone().add(new THREE.Vector3(-0.05 * scale, 0.23 * scale, 0.24 * scale));
+  // Hands rest LOW in her lap (second beta-test fix: 0.20/0.23 still read as
+  // "hands up" near her waist). Sitting seat is 0.10*scale; hips are just above
+  // it, so +0.05..+0.08 puts the palms on her lap, forward over the knees.
+  const pageL = hipP.clone().add(new THREE.Vector3(0.08 * scale, 0.055 * scale, 0.22 * scale));
+  const writeR = hipP.clone().add(new THREE.Vector3(-0.04 * scale, 0.075 * scale, 0.21 * scale));
   poseIkArm(st, rig, 'left', pageL, new THREE.Vector3(0.45, -0.8, -0.35), { handDir: new THREE.Vector3(-0.2, -0.55, 0.65) });
   poseIkArm(st, rig, 'right', writeR, new THREE.Vector3(-0.4, -0.8, -0.4), { handDir: new THREE.Vector3(0.25, -0.6, 0.5) });
   poseCurlFingers(st, rig, 'left', 0.45, 0.2);

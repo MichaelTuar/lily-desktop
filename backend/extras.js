@@ -468,9 +468,29 @@ function diaryRepliesBlock(userMessage, diaryEntries) {
 // ---------------------------------------------------------------------------
 const MAX_READ_CHARS = 400000;
 const MAX_READ_NAME = 200;
+const MAX_READ_BOOKMARKS = 100;
+const MAX_READ_BM_NOTE = 200;
+
+function normalizeReadBookmarks(list, chunkCount) {
+  const out = [];
+  if (!Array.isArray(list)) return out;
+  const maxIdx = Math.max(0, (Number(chunkCount) || 1) - 1);
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const t = Number(item.t);
+    if (!Number.isFinite(t)) continue;
+    out.push({
+      t: Math.round(Math.max(0, Math.min(86400, t)) * 10) / 10,
+      chunkIndex: clampInt(item.chunkIndex, 0, maxIdx, 0),
+      note: cleanLine(item.note, MAX_READ_BM_NOTE),
+    });
+    if (out.length >= MAX_READ_BOOKMARKS) break;
+  }
+  return out;
+}
 
 function emptyReading() {
-  return { name: '', text: '', chunkIndex: 0, chunkCount: 0, updatedAt: 0 };
+  return { name: '', text: '', chunkIndex: 0, chunkCount: 0, updatedAt: 0, bookmarks: [] };
 }
 
 function loadReading() {
@@ -482,6 +502,7 @@ function loadReading() {
   base.chunkCount = clampInt(raw.chunkCount, 0, 50000, 0);
   base.chunkIndex = clampInt(raw.chunkIndex, 0, Math.max(0, base.chunkCount - 1), 0);
   base.updatedAt = Number(raw.updatedAt) || 0;
+  base.bookmarks = normalizeReadBookmarks(raw.bookmarks, base.chunkCount);
   if (!base.text) return emptyReading();
   return base;
 }
@@ -493,7 +514,7 @@ function saveReading(body) {
     return { ok: true, reading: emptyReading() };
   }
   const current = loadReading();
-  // New document: { name, text, chunkCount?, chunkIndex? }
+  // New document: { name, text, chunkCount?, chunkIndex?, bookmarks? }
   if (typeof b.text === 'string' && b.name !== undefined) {
     const name = cleanLine(b.name, MAX_READ_NAME) || 'Untitled';
     const text = cleanBlock(b.text, MAX_READ_CHARS);
@@ -505,12 +526,41 @@ function saveReading(body) {
       chunkIndex: clampInt(b.chunkIndex, 0, chunkCount - 1, 0),
       chunkCount,
       updatedAt: Date.now(),
+      bookmarks: normalizeReadBookmarks(b.bookmarks, chunkCount),
     };
     writeJson(READING_FILE, next);
     return { ok: true, reading: next };
   }
-  // Bookmark update on the current document.
   if (!current.text) return { ok: false, error: 'No document is loaded yet.' };
+  // Delete one timestamped bookmark note by index.
+  if (b.deleteBookmark !== undefined) {
+    const idx = Number(b.deleteBookmark);
+    if (Number.isInteger(idx) && idx >= 0 && idx < current.bookmarks.length) {
+      current.bookmarks.splice(idx, 1);
+      current.updatedAt = Date.now();
+      writeJson(READING_FILE, current);
+    }
+    return { ok: true, reading: current };
+  }
+  // Add a timestamped bookmark note: { bookmark: { t, chunkIndex, note } }
+  if (b.bookmark && typeof b.bookmark === 'object') {
+    const bm = b.bookmark;
+    const maxIdx = Math.max(0, current.chunkCount - 1);
+    const t = Number(bm.t);
+    const entry = {
+      t: Math.round(Math.max(0, Math.min(86400, Number.isFinite(t) ? t : 0)) * 10) / 10,
+      chunkIndex: clampInt(bm.chunkIndex, 0, maxIdx, current.chunkIndex),
+      note: cleanLine(bm.note, MAX_READ_BM_NOTE),
+    };
+    current.bookmarks.push(entry);
+    if (current.bookmarks.length > MAX_READ_BOOKMARKS) {
+      current.bookmarks = current.bookmarks.slice(-MAX_READ_BOOKMARKS);
+    }
+    current.updatedAt = Date.now();
+    writeJson(READING_FILE, current);
+    return { ok: true, reading: current };
+  }
+  // Auto-place bookmark update on the current document.
   current.chunkIndex = clampInt(b.chunkIndex, 0, Math.max(0, current.chunkCount - 1), current.chunkIndex);
   current.updatedAt = Date.now();
   writeJson(READING_FILE, current);

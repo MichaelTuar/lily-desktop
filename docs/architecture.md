@@ -515,3 +515,60 @@ Owner beta-tested the extras build and the following changed:
   drawer (no third-party-style sparkle glyph).
 - Hangout's own room ambience (src/hangout/hangout.js) still uses the simple per-room noise mix
   for now; the new lo-fi/murmur synths are desktop-only in this pass.
+
+BETA-TEST FEEDBACK PASS 2 (v1.1.0 WIP, 2026-12-29 later 2)
+----------------------------------------------------------
+Owner beta-tested the feedback-pass build. Changes:
+- Rain ambience v3 (ambience.js, saved state version 3; v2 saves ignored):
+  * layers rain | wind | lofi | fire. The "café" formant chatter (owner: "sounds like Animal
+    Crossing characters") is retired. New layer "fire" = synthFire(sampleRate): ~12 s loopable
+    DSP bed of crackling ember pops/clusters + warm low roar + soft hiss, band-muffled and
+    normalized (peak 0.5, rms ~0.08, ~70 ms to render).
+  * Lo-fi radio is now a 3-track playlist: LOFI_TRACKS = Rainy Window (72 bpm, Fmaj9-Em9-Dm9-
+    Cmaj9), Late Study (66 bpm, Am9-Fmaj9-Cmaj9-Em9), Slow Sunday (76 bpm, Dm9-Bbmaj9-Fmaj9-Gm9).
+    synthLofi(sampleRate, trackIndex) renders 12 bars per track (three 4-bar passes with melody
+    / drum / ghost-hat variation + edge fades) -> ~38-44 s each, ~121 s unique before repeat,
+    ~2 s per track at 44.1 kHz. createAmbienceEngine renders track 0 synchronously on first
+    click, renders tracks 1-2 via delayed timers while track 0 plays, and playLofiTrack()
+    advances on source.onended (wraps around; falls back to current track if next isn't ready).
+  * Presets: off | rain (unchanged mix) | cozy (rain .08, wind .22, lofi .70, fire .18 - less
+    wind, more lo-fi) | fireside (rain .08, wind .05, lofi .25, fire .85). The "focus" preset
+    is removed as redundant; the auto "Focus rain" checkbox (PREF.focusAuto) now starts the
+    'rain' preset on Focus Mode / stops it when the timer ends. Wind layer gain trimmed .7 -> .6
+    for balance.
+- Study: Parallel Play removed end-to-end (Study tab only has Read with me; HTML toggle gone;
+  extras.js deskPrefs/collect/save no longer carry parallelPlay; main.js defaultSettings /
+  normalizeExtras / pushDeskConfig drop it; applyParallelPlayPose() and all calls deleted;
+  pet.js desk config drops it; old settings.extras.parallelPlay ignored by normalizeExtras).
+  The Journaling pose stays selectable from the right-click Pose menu, and its hands were
+  lowered further (pet.js poseJournaling: pageL y .20->.055, writeR .23->.075, z .25->.22/
+  .24->.21 relative to hips, i.e. palms on her lap).
+- Read with me:
+  * Player bar is now draggable as well as clickable: pointerdown/move/up with pointer capture,
+    barDrag preview via showReaderBarAt() (250 ms UI timer shows drag time while dragging),
+    pointerup commits seekReaderToTime(t, {playIfFinished:true}), pointercancel restores.
+    CSS adds touch-action:none; .dragging class swaps cursor/knob scale. Keyboard arrows/space
+    unchanged.
+  * Timestamped bookmark notes: reading.json gains bookmarks: [{t, chunkIndex, note}], max 100,
+    note cleanLine <= 200 chars, t clamped 0..86400 (rounded .1 s), chunkIndex clamped to
+    chunkCount-1. saveReading() new actions: { bookmark: {t, chunkIndex, note} } (drops oldest
+    beyond 100) and { deleteBookmark: index }; new-doc save accepts optional bookmarks (used
+    when chunkCount re-syncs); clear empties them. Server log adds bookmark count only.
+    extras.js: reader.bookmarks, renderReaderBookmarks(), Bookmarks button (#reader-bookmarks-btn)
+    beside Chat about this, inline panel (#reader-bookmarks) with optional note input
+    (#reader-bm-note), "Bookmark here" (#reader-bm-add), list rows with jump buttons + delete x;
+    auto-place chunkIndex bookmark still works separately. Security test reading block extended
+    (cap 100, note 200, t/chunk clamps, delete, persist, clear, note never logged) - still 96.
+- Honesty guardrail: server.js defines HONESTY_GUARDRAIL and prepends it to systemParts on every
+  /api/chat call (all models + all personas, including empty/custom), telling the model never to
+  invent facts/features/places/memories to agree with false premises - say it is confused /
+  does not think that is real and ask the user to explain. Prompt-level steer only, no hard
+  guarantee; content-blind logs unchanged. PERSONA_EXAMPLE, Modelfile.lily-g4b and
+  Modelfile.partner-qwen4 "Be honest" line extended with the strange/impossible-claims example.
+  Security test D26 doodle check also asserts the guardrail is in system.
+- Parked ideas from this pass (not built): once-a-day Lily self-doodle shared to sketchbook +
+  diary; offline Read with me audio export (thinking: data/reading.json already stores the
+  document text locally, so an export adds a local derived audio copy - same at-rest class as
+  chat history/diary if the PC is compromised; would need fixed data/exports path, explicit
+  opt-in, no network, strict size caps, delete/cleanup, content-blind logs, and a written
+  accepted-risk note).

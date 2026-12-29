@@ -284,7 +284,10 @@ const HONESTY_GUARDRAIL = 'Honesty guardrail (always applies): Never invent fact
 
 function loadPersona() {
   try {
-    const p = JSON.parse(fs.readFileSync(PERSONA_FILE, 'utf8'));
+    // Trim a UTF-8 BOM first: Windows editors (Notepad / PowerShell) can save
+    // persona.json with one, and JSON.parse would silently fail -> empty persona.
+    const rawPersona = String(fs.readFileSync(PERSONA_FILE, 'utf8')).replace(/^\uFEFF/, '');
+    const p = JSON.parse(rawPersona);
     return {
       prompt: (p && typeof p.prompt === 'string') ? p.prompt.slice(0, 8000) : '',
       temperature: (p && Number.isFinite(p.temperature)) ? Math.max(0, Math.min(2, p.temperature)) : null,

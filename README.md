@@ -15,6 +15,8 @@
 > 16 GB of RAM. Every "you'd need a datacenter for that" assumption in the AI world
 > was tested here, and the answer was no.
 
+> **Please note — Lily is not perfect.** Like any app you've used, she can give incorrect or confused answers. Always verify important information with proper resources — she is not an encyclopedia, and what she knows is limited to whichever GGUF model you use or download. We added an always-on honesty guardrail so she questions strange or impossible claims instead of making things up, but a small local model can still slip — call her out when she does.
+
 ---
 
 ## What is this?

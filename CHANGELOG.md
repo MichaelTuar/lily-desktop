@@ -23,6 +23,11 @@ A running record of what changed in Lily Desktop. Newest at the top.
   - **Bookmarks** button beside Chat about this: add timestamped notes (optional text), jump to a
     bookmark, or delete it. Saved per document in `data/reading.json` (≤100 bookmarks, ≤200-char
     note, time/chunk clamped); auto-place bookmark still resumes where you stopped.
+- **Honest disclaimer + persona BOM fix:** README, usage guide, release-notes draft and the gear
+  settings panel now carry the "Please note — Lily is not perfect" disclaimer (incorrect/confused
+  answers possible; verify important info; limited by whichever GGUF model you use/download).
+  `loadPersona()` now strips a UTF-8 BOM before JSON.parse so Windows-saved persona.json files
+  are actually applied (fixes a silent empty-persona fallback).
 - **Chat text size (accessibility):** gear settings → "Chat text size" row with − / + / Reset
   (10–22 px, default 13 px), resizes conversation bubbles, timestamps and the message box;
   saved in localStorage (`lily.chat.textSize`).

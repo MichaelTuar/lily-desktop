@@ -4,6 +4,15 @@ HOW TO LAUNCH LILY
 Project folder: E:\Projects\lily-desktop
 (If the folder is somewhere else, use your own path wherever E:\Projects\lily-desktop appears below.)
 
+IMPORTANT: LILY IS NOT PERFECT (PLEASE READ)
+--------------------------------------------
+Lily is not perfect. Like any app you've used, she can give incorrect or
+confused answers. Always verify important information with proper resources -
+she is not an encyclopedia, and what she knows is limited to whichever GGUF
+model you use or download. The backend adds an always-on honesty guardrail (she
+should question strange or impossible claims instead of inventing facts), but a
+small local model can still get things wrong - call her out when she does.
+
 
 BEFORE YOU START (ONLY NEEDED ONCE ON A NEW PC)
 ------------------------------------------------

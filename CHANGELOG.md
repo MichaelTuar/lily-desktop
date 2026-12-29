@@ -24,8 +24,11 @@ A running record of what changed in Lily Desktop. Newest at the top.
     bookmark, or delete it. Saved per document in `data/reading.json` (≤100 bookmarks, ≤200-char
     note, time/chunk clamped); auto-place bookmark still resumes where you stopped.
 - **Honest disclaimer + persona BOM fix:** README, usage guide, release-notes draft and the gear
-  settings panel now carry the "Please note — Lily is not perfect" disclaimer (incorrect/confused
-  answers possible; verify important info; limited by whichever GGUF model you use/download).
+  settings panel now carry the "Please note — Lily is not perfect" disclaimer: *"Although Lily
+  is your friend, she is not a replacement for knowledge: she can give incorrect or confused
+  answers, so always do your research and verify important information with proper resources.
+  She is not an encyclopedia, and what she knows is limited to whichever GGUF model you use or
+  download."*
   `loadPersona()` now strips a UTF-8 BOM before JSON.parse so Windows-saved persona.json files
   are actually applied (fixes a silent empty-persona fallback).
 - **Chat text size (accessibility):** gear settings → "Chat text size" row with − / + / Reset

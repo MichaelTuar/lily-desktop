@@ -166,12 +166,13 @@ Fixed since v1.0.0 — found by the boss, fixed and published for real:
 
 ## The serious bit
 
-> **Please note — Lily is not perfect.** Like any app you've used, she can give incorrect or
-> confused answers. Always verify important information with proper resources — she is not an
-> encyclopedia, and what she knows is limited to whichever GGUF model you use or download.
-> The honesty guardrail makes her question strange or impossible claims ("whales on the moon?",
-> "scuba mode on the iPhone 16?") instead of making things up, but a small local model can still
-> slip — call her out when she does.
+> **Please note — Lily is not perfect.** Although Lily is your friend, she is not a replacement
+> for knowledge: she can give incorrect or confused answers, so always do your research and
+> verify important information with proper resources. She is not an encyclopedia, and what she
+> knows is limited to whichever GGUF model you use or download. The honesty guardrail makes her
+> question strange or impossible claims ("whales on the moon?", "scuba mode on the iPhone 16?")
+> instead of making things up, but a small local model can still slip — call her out when she
+> does.
 
 - **What you need:** Windows 10/11, Node.js 20+, Python 3.11/3.12 (the setup script makes Lily's
   own venvs — it won't touch your system Python). ~16 GB RAM is recommended if you run a local

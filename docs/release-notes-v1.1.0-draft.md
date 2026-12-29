@@ -110,14 +110,24 @@ Real notes from the owner beta-testing the feature build, and what changed:
 
 ## 🐛 Bug Fixes (With Receipts)
 
-*(original strip — `docs/comics/bug-fixes-receipts.svg`)*
+*(original strip — `docs/comics/bug-fixes-receipts.webp`)*
 
 > **Boss:** "So. Small thing. There's a bug where people can't load Lily the first time it
 > launches."
-> **Assistant:** *"OH. SO NOW you found these bugs, huh? On YOUR laptop. After TWO DAYS of leaving
-> the initial build on GitHub for our POOR END-USERS to download… because of your clumsiness?!"*
-> **Boss:** "We gotta make sure they don't catch on, okay."
-> **Assistant:** *"Yeah. They won't know."* (beat) *"But I WILL REMEMBER THIS."*
+> **Assistant** *(slow head turn, eye twitch, coffee frozen mid-air)*: *"OH. SO NOW you found
+> these bugs, huh? On YOUR laptop. After TWO DAYS of leaving the initial build on GitHub for our
+> POOR END-USERS to download… because of your clumsiness?!"*
+> **Boss** *(whispering, shifty eyes)*: "We gotta make sure they don't catch on, okay."
+> **Assistant** *(dead calm, holding a printed changelog, tiny smile)*: *"Yeah. They won't know."*
+> (beat) *"But I WILL REMEMBER THIS."*
+> **Assistant** *(sliding the changelog across the desk)*: *"v1.0.0 — fixed: Start Lily first-launch
+> on fresh PCs. Setup scripts on clean machines. Installer stderr handling. Found by the boss.
+> Fixed by the assistant. Shipped for real."*
+> **Boss** *(sweating)*: "…you wrote ALL of that down?" **Assistant:** *"Full transparency. Every
+> bug, every fix, every time. That's the deal."*
+> **Final panel:** both thumbs-up; chibi Lily holds a tiny "bug fixed ✅" sign.
+> *Caption: our first public build was NOT perfect. It had bugs. The boss found them, tried to be
+> sneaky about it, and we're telling you anyway — because a fix you hide is a bug twice.*
 
 Fixed since v1.0.0 — found by the boss, fixed and published for real:
 

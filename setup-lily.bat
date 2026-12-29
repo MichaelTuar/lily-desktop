@@ -14,7 +14,7 @@ echo    3. Builds her persona model (ollama create lily-g4b - first time downloa
 echo       and creates your private phone pairing token (tunnel\pairing-token.txt)
 echo    4. Installs the Python pieces: CPU voice (PocketTTS), speech-to-text
 echo       (faster-whisper + base.en model download), optional GPU voice (Chatterbox)
-echo    5. Runs Lily's 78-check security self-test (npm test)
+echo    5. Runs Lily's 96-check security self-test (npm test)
 echo    6. Optional phone mode: makes the HTTPS certificate + Private-profile
 echo       firewall rule for Lily Pocket (port 3443)
 echo.
@@ -25,6 +25,12 @@ echo    - Some antivirus tools (e.g. Norton) may flag the launcher .ps1 files or
 echo      backend-err.log, because they start background programs and log to a
 echo      file. That is a known false positive for this project. Only if you
 echo      trust where you got this folder, add a scan exclusion for it.
+echo    - Norton can also flag scripts\setup-chatterbox.ps1 / setup-stt.ps1: they
+echo      download and install Python packages (PyTorch etc.), which looks like
+echo      "downloading an installer" to antivirus heuristics. They are plain text
+echo      scripts that only run pip against python.org / pytorch.org / PyPI. If
+echo      Norton quarantines one, restore it / allow that one file - only if you
+echo      trust where this folder came from. Do not disable your antivirus.
 echo    - Lily is fully offline after setup. Downloads happen only for npm
 echo      packages, the Ollama base model, and the Python packages + models
 echo      this script installs (speech-to-text ~140 MB, GPU voice several GB).
@@ -177,9 +183,9 @@ rem  5. Security self-test
 rem ---------------------------------------------------------------------------
 :selftest
 echo.
-echo === [5/6] Security self-test (78 checks, disposable test backend) ===
+echo === [5/6] Security self-test (96 checks, disposable test backend) ===
 echo      This never touches your real data or logs.
-choice /C YN /M "Run the 78-check security self-test now (about 1-2 minutes)"
+choice /C YN /M "Run the 96-check security self-test now (about 1-2 minutes)"
 if errorlevel 2 goto :phone_optional
 call npm test
 if errorlevel 1 goto :selftest_failed
@@ -235,7 +241,7 @@ echo      token from tunnel\pairing-token.txt, and pick the public certificate f
 echo      tunnel\tls\lily-cert.pem (copy it to the phone first). Tap Connect.
 echo   4. If the LAN IP changes later, re-run generate-tls-cert.ps1 -Force and pick the
 echo      new certificate in Lily Pocket (menu -^> Connection -^> Pairing...).
-echo   5. Start phone mode with "Start Lily Phone.bat" or start-lily-phone.ps1.
+echo   5. Start phone mode with "Start Lily Phone.bat" (scripts\start-lily-phone.ps1).
 echo      Light on the phone: green = WireGuard tunnel + HTTPS, yellow = home Wi-Fi + HTTPS.
 echo   6. Optional green-light tunnel (works on cellular too): run wireguard-setup.bat
 echo      and scan its QR codes with the WireGuard phone app (guide: WIREGUARD-SETUP.md
@@ -249,8 +255,8 @@ echo.
 echo ============================================================================
 echo  Setup finished.
 echo ============================================================================
-echo  Start Lily on the PC : double-click "Start Lily.bat" (or run start-lily.ps1)
-echo  Start phone mode     : double-click "Start Lily Phone.bat" (or start-lily-phone.ps1)
+echo  Start Lily on the PC : double-click "Start Lily.bat" (runs scripts\start-lily.ps1)
+echo  Start phone mode     : double-click "Start Lily Phone.bat" (runs scripts\start-lily-phone.ps1)
 echo  WireGuard tunnel     : wireguard-setup.bat (QR codes + PC tunnel; guide in lily-pocket)
 echo  Read more            : README.md, INSTALL.md, docs\usage-guide.md
 echo  Security details     : lily-pocket\SECURITY-REVIEW.md + SECURITY-DECISIONS.md

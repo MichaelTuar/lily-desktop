@@ -18,11 +18,12 @@
 #  start rewriting her files, defeating the wipe). After the wipe, the next
 #  launch is a genuine first meeting: no memories, no transcript, clean slate.
 #
-#  How to run: double-click "Erase Lily's Memories.lnk", or:
-#    powershell -NoProfile -ExecutionPolicy Bypass -File ".\erase-lily-memories.ps1"
+#  How to run: double-click "Erase Lily's Memories.bat" in the project folder, or:
+#    powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\erase-lily-memories.ps1"
 # ============================================================================
 
-$root = if ($PSScriptRoot) { $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
+# This script lives in scripts\ - the project root is one folder up.
+$root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
 $dataDir = Join-Path $root 'data'
 $memoryFile = Join-Path $dataDir 'memory.json'
 $historyFile = Join-Path $dataDir 'chat-history.jsonl'
@@ -48,7 +49,7 @@ if ($answer.Trim() -cne 'YES') {
 }
 
 # Stop Lily first so a live session can't rewrite the files mid-wipe.
-$stop = Join-Path $root 'stop-lily.ps1'
+$stop = Join-Path $PSScriptRoot 'stop-lily.ps1'
 if (Test-Path $stop) {
   & $stop
 } else {

@@ -118,4 +118,13 @@ function warmGiggleSetSoon(voiceId) {
   warmTimers.set(voiceId, timer);
 }
 
-module.exports = { ensureGiggleSet, warmGiggleSetSoon, cachedSet, getGiggleBuffer, GIGGLE_COUNT, GIGGLES_DIR };
+// Drop any delayed giggle warm-ups (called when the user turns the voice engine
+// Off or unloads Chatterbox: a 20 s timer must not spawn a new Turbo worker
+// after the user asked for zero TTS. An in-flight synth fails harmlessly when
+// the worker is stopped and is swallowed by warmGiggleSetSoon's catch).
+function cancelWarmups() {
+  for (const timer of warmTimers.values()) clearTimeout(timer);
+  warmTimers.clear();
+}
+
+module.exports = { ensureGiggleSet, warmGiggleSetSoon, cancelWarmups, cachedSet, getGiggleBuffer, GIGGLE_COUNT, GIGGLES_DIR };

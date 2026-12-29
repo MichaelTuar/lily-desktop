@@ -313,6 +313,11 @@ function spawnBackend({ port, httpsPort, token, name, logContent = false, tlsPfx
     LILY_PERSONA_FILE: path.join(TMP, `${name}-persona.json`),
     LILY_CLIPBOARD_FILE: path.join(TMP, `${name}-clipboard.json`),
     LILY_SPONT_FILE: path.join(TMP, `${name}-spontaneous.json`),
+    // Extras stores (notes/loops/routines, sketchbook, keepsakes, reading): temp files only.
+    LILY_NOTES_FILE: path.join(TMP, `${name}-notes.json`),
+    LILY_SKETCH_FILE: path.join(TMP, `${name}-sketchbook.json`),
+    LILY_KEEPSAKES_FILE: path.join(TMP, `${name}-keepsakes.json`),
+    LILY_READING_FILE: path.join(TMP, `${name}-reading.json`),
     LILY_VOICES_DIR: path.join(TMP, 'voices'),
     LILY_GIGGLES_DIR: path.join(TMP, 'giggles'),
     // Make the optional TTS engine probes fail instantly (no real venvs touched).
@@ -527,12 +532,23 @@ async function main() {
     ['GET /api/sfx/giggle', { method: 'GET', path: '/api/sfx/giggle' }],
     ['POST /api/tts/warm', { method: 'POST', path: '/api/tts/warm', json: {} }],
     ['POST /api/transcribe', { method: 'POST', path: '/api/transcribe', raw: Buffer.from([1, 2, 3]), contentType: 'audio/wav' }],
+    // D26 Extras panel endpoints (notes/routines, sketchbook, keepsakes, reading)
+    ['GET /api/notes', { method: 'GET', path: '/api/notes' }],
+    ['POST /api/notes', { method: 'POST', path: '/api/notes', json: { add: 'gentle', text: 'x' } }],
+    ['POST /api/routines/claim', { method: 'POST', path: '/api/routines/claim', json: { slot: 'morning' } }],
+    ['GET /api/sketchbook', { method: 'GET', path: '/api/sketchbook' }],
+    ['POST /api/sketchbook', { method: 'POST', path: '/api/sketchbook', json: { id: 'cat' } }],
+    ['GET /api/keepsakes', { method: 'GET', path: '/api/keepsakes' }],
+    ['POST /api/keepsakes/jar', { method: 'POST', path: '/api/keepsakes/jar', json: { answer: 'x' } }],
+    ['POST /api/keepsakes/diary-reply', { method: 'POST', path: '/api/keepsakes/diary-reply', json: { date: '2026-01-01', text: 'x' } }],
+    ['GET /api/reading', { method: 'GET', path: '/api/reading' }],
+    ['POST /api/reading', { method: 'POST', path: '/api/reading', json: { chunkIndex: 0 } }],
   ];
 
   if (!REMOTE_HOST) {
     skip('401 wall checks', 'no reachable LAN IPv4 address found (connect Wi-Fi/Ethernet or set LILY_TEST_REMOTE_HOST)');
   } else {
-    await check('all 17 API endpoints answer 401 JSON with no token', async () => {
+    await check(`all ${ENDPOINTS.length} API endpoints answer 401 JSON with no token`, async () => {
       const bad = [];
       for (const [label, ep] of ENDPOINTS) {
         const headers = {};
@@ -745,6 +761,104 @@ async function main() {
     } finally {
       await stopBackend(noToken);
     }
+
+    // =======================================================================
+    section('D25 — Hangout (local 360° room viewer): loopback-only, CSP, exact static allowlist');
+    // =======================================================================
+    await check('Hangout paths are behind the 401 wall for remote callers with no token', async () => {
+      const paths = [
+        '/hangout', '/hangout/', '/hangout/hangout.js', '/hangout/hangout.css',
+        '/hangout/lib/three.module.js', '/hangout/lib/three-vrm.module.js',
+        '/hangout/rooms/cozy-living-room-360.webp',
+      ];
+      for (const p of paths) {
+        const r = await remote({ path: p });
+        assert.equal(r.status, 401, `GET ${p} without token -> ${r.status}`);
+        assert.equal(r.json && r.json.error, 'unauthorized', `GET ${p} must answer the JSON 401`);
+      }
+      return `${paths.length} Hangout paths → 401 without token`;
+    });
+
+    await check('a token-holding LAN client still cannot reach Hangout (loopback-only v1)', async () => {
+      for (const p of ['/hangout/', '/hangout/hangout.js', '/hangout/rooms/cozy-living-room-360.webp', '/hangout/lib/three.module.js']) {
+        const r = await remote({ path: p, headers: { Authorization: `Bearer ${TOKEN}` } });
+        assert.equal(r.status, 404, `remote GET ${p} with token -> ${r.status} (expected 404: loopback-only)`);
+      }
+      return 'remote + valid token → 404 (loopback-only)';
+    });
+
+    await check('loopback serves the Hangout page with a strict CSP and no remote assets', async () => {
+      const r = await request({ port: PORT, host: '127.0.0.1', path: '/hangout/' });
+      assert.equal(r.status, 200, `GET /hangout/ -> ${r.status}`);
+      assert.match(String(r.headers['content-type'] || ''), /text\/html/, 'content-type text/html');
+      const csp = String(r.headers['content-security-policy'] || '');
+      for (const need of ["default-src 'none'", "script-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) {
+        assert.ok(csp.includes(need), `CSP missing: ${need}`);
+      }
+      assert.ok(!/unsafe-eval/.test(csp), 'CSP must not allow unsafe-eval');
+      assert.ok(!/https?:\/\//i.test(r.text), 'Hangout HTML must not reference remote URLs');
+      assert.equal(r.headers['x-content-type-options'], 'nosniff');
+      assert.equal(r.headers['referrer-policy'], 'no-referrer');
+      return '200 + strict CSP + nosniff + no-referrer; no remote URLs';
+    });
+
+    await check('Hangout serves only vendored libs + 5 room files; traversal/dotfiles/POST are refused', async () => {
+      const ok = [
+        '/hangout/hangout.js',
+        '/hangout/lib/three.module.js',
+        '/hangout/lib/three.core.js',
+        '/hangout/lib/three-vrm.module.js',
+        '/hangout/lib/jsm/loaders/GLTFLoader.js',
+      ];
+      for (const p of ok) {
+        const r = await request({ port: PORT, path: p });
+        assert.equal(r.status, 200, `GET ${p} -> ${r.status}`);
+        assert.match(String(r.headers['content-type'] || ''), /javascript/, `${p} content-type`);
+      }
+      const rooms = ['cozy-living-room-360.webp', 'kitchen-reading-nook-360.webp', 'study-big-window-360.webp', 'rainy-balcony-360.webp', 'tiny-bedroom-fairy-lights-360.webp'];
+      for (const f of rooms) {
+        const r = await request({ port: PORT, path: '/hangout/rooms/' + f });
+        assert.equal(r.status, 200, `GET room ${f} -> ${r.status}`);
+        assert.match(String(r.headers['content-type'] || ''), /image\/webp/, `room ${f} content-type`);
+      }
+      const blocked = [
+        '/hangout/%2e%2e/%2e%2e/package.json',
+        '/hangout/rooms/..%2f..%2f..%2fpackage.json',
+        '/hangout/lib/..%2f..%2f..%2fpackage.json',
+        '/hangout/rooms/..%5c..%5c..%5cpackage.json',
+        '/hangout/.env',
+        '/hangout/rooms/.hidden.webp',
+      ];
+      for (const p of blocked) {
+        const r = await request({ port: PORT, path: p });
+        assert.notEqual(r.status, 200, `blocked path ${p} returned 200`);
+        assert.ok(!String(r.text || '').includes('"scripts"'), `blocked path ${p} leaked package.json`);
+      }
+      const post = await request({ port: PORT, method: 'POST', path: '/hangout/', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      assert.equal(post.status, 405, `POST /hangout/ -> ${post.status}`);
+      return `${ok.length} libs + ${rooms.length} rooms served; ${blocked.length} traversal/dotfile paths blocked; POST → 405`;
+    });
+
+    await check('Hangout source has no remote URLs/CDN, and server.js keeps the loopback gate + CSP', async () => {
+      const dir = path.join(ROOT, 'src', 'hangout');
+      const files = fs.readdirSync(dir).filter((f) => /\.(html|js|css)$/i.test(f));
+      assert.ok(files.includes('index.html') && files.includes('hangout.js'), 'Hangout page files missing');
+      for (const f of files) {
+        const code = fs.readFileSync(path.join(dir, f), 'utf8');
+        assert.ok(!/https?:\/\//i.test(code), `${f} contains a remote URL`);
+        assert.ok(!/\/\/cdn|unpkg|jsdelivr|googleapis|cdnjs/i.test(code), `${f} references a CDN`);
+        assert.ok(!/eval\s*\(|new Function\s*\(/.test(code), `${f} uses eval/new Function`);
+      }
+      const server = fs.readFileSync(path.join(ROOT, 'backend', 'server.js'), 'utf8');
+      assert.ok(/function reqIsLoopback\(req\)/.test(server), 'server.js must gate Hangout on the socket loopback address');
+      assert.ok(/function hangoutLoopbackOnly\(req, res, next\)/.test(server), 'Hangout loopback-only middleware missing');
+      assert.ok(/HANGOUT_CSP = \[/.test(server) && /frame-ancestors 'none'/.test(server), 'Hangout CSP constant missing');
+      assert.ok(/app\.use\('\/hangout\/lib', hangoutLoopbackOnly, express\.static\(HANGOUT_LIB_DIR/.test(server), 'Hangout lib static mount must be loopback-only');
+      assert.ok(/app\.use\('\/hangout\/rooms', hangoutLoopbackOnly, express\.static\(HANGOUT_ROOMS_DIR/.test(server), 'Hangout rooms static mount must be loopback-only');
+      assert.ok(/app\.use\('\/hangout', hangoutLoopbackOnly, express\.static\(HANGOUT_DIR/.test(server), 'Hangout page static mount must be loopback-only');
+      assert.ok(!/app\.use\('\/',\s*express\.static/.test(server), 'no root-wide express.static may be added');
+      return `${files.length} Hangout files clean (no URLs/CDN/eval); loopback-only mounts + CSP pinned in server.js`;
+    });
 
     await check('D19: phone mode without a certificate fails closed (exits; never opens a plaintext LAN door)', async () => {
       const portC = await freePort();
@@ -1416,6 +1530,321 @@ async function main() {
     const body3 = lastGenerate().body;
     assert.ok(String(body3.system || '').includes('[NOTE: the thing to remember]') && String(body3.system || '').includes('none yet'), 'empty clipboard reminder turn still carries the protocol');
     return 'agenda → notes in system, prompt clean; history words ignored; empty reminder → protocol only';
+  });
+
+  // =========================================================================
+  section('D26 - Extras panel (notes/routines, sketchbook, keepsakes, reading): bounded, CSRF-safe, content-blind logs');
+  // =========================================================================
+  await postJson(PORT, '/api/clipboard', { notes: ['EXTRA_CLIP_CANARY call the dentist'] });
+
+  await check('notes layer: clipboard + gentle notes + open loops, completing logs a win and removes the note', async () => {
+    let r = await postJson(PORT, '/api/notes', { add: 'gentle', text: 'EXTRA_GENTLE_CANARY you did good today' });
+    assert.equal(r.status, 200, `gentle -> ${r.status} ${r.text.slice(0, 80)}`);
+    assert.equal(r.json.ok, true);
+    const snap = (await request({ port: PORT, path: '/api/notes' })).json;
+    assert.ok(snap.clipboard.includes('EXTRA_CLIP_CANARY call the dentist'), 'clipboard note rides the layer');
+    assert.ok(snap.gentle.some((g) => g.text.includes('EXTRA_GENTLE_CANARY')), 'gentle note stored');
+    r = await postJson(PORT, '/api/notes', { action: 'complete', source: 'clipboard', text: 'EXTRA_CLIP_CANARY call the dentist' });
+    assert.equal(r.status, 200, `complete clipboard -> ${r.status} ${r.text.slice(0, 80)}`);
+    assert.equal(r.json.snapshot.doneToday, 1, 'completed note counted for recall');
+    assert.ok(!r.json.snapshot.clipboard.includes('EXTRA_CLIP_CANARY call the dentist'), 'completed note leaves clipboard');
+    r = await postJson(PORT, '/api/notes', { action: 'dismiss', source: 'gentle' });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.snapshot.gentle.length, 0, 'dismiss removes the gentle note');
+    assert.ok(!MAIN.out.includes('EXTRA_CLIP_CANARY') && !MAIN.out.includes('EXTRA_GENTLE_CANARY'), 'note text must never appear in backend logs');
+    return 'clipboard + gentle + done log; content absent from logs';
+  });
+
+  await check('notes input is bounded and strict: 200 chars, 40 gentle cap, invalid action/source -> 400', async () => {
+    for (let i = 0; i < 45; i++) {
+      const r = await postJson(PORT, '/api/notes', { add: 'gentle', text: `gentle-${i} ` + 'g'.repeat(400) });
+      assert.equal(r.status, 200, `gentle ${i} -> ${r.status}`);
+    }
+    const snap = (await request({ port: PORT, path: '/api/notes' })).json;
+    assert.ok(snap.gentle.length <= 40, `gentle cap 40, got ${snap.gentle.length}`);
+    assert.ok(snap.gentle.every((g) => g.text.length <= 200), 'every gentle note <= 200 chars');
+    let r = await postJson(PORT, '/api/notes', { action: 'delete-everything', source: 'clipboard' });
+    assert.equal(r.status, 400, 'invalid action must 400');
+    r = await postJson(PORT, '/api/notes', { action: 'complete', source: 'evil' });
+    assert.equal(r.status, 400, 'invalid source must 400');
+    r = await postJson(PORT, '/api/notes', { add: 'gentle', text: '   ' });
+    assert.equal(r.status, 400, 'blank gentle note must 400');
+    r = await postJson(PORT, '/api/notes', { action: 'dismiss', source: 'clipboard', text: 'not-a-note' });
+    assert.equal(r.status, 400, 'unknown clipboard note must 400');
+    for (const g of snap.gentle) await postJson(PORT, '/api/notes', { action: 'dismiss', source: 'gentle', id: g.id });
+    const after = (await request({ port: PORT, path: '/api/notes' })).json;
+    assert.equal(after.gentle.length, 0, 'dismissed all gentle notes');
+    return 'caps 40 x 200; bad action/source/blank/unknown -> 400';
+  });
+
+  await check('[LOOP: ...] capture: open loops are stored (deduped, bounded) and stripped from replies', async () => {
+    const loopCanary = 'EXTRA_LOOP_CANARY interview on Tuesday';
+    mockState.reply = `Good luck! [LOOP: ${loopCanary}]`;
+    let cr = await postJson(PORT, '/api/chat', { message: 'I have an interview on Tuesday', model: 'mock-plain' });
+    assert.equal(cr.status, 200, `chat -> ${cr.status}`);
+    assert.ok(!cr.json.reply.includes('[LOOP'), 'loop marker stripped');
+    let snap = (await request({ port: PORT, path: '/api/notes' })).json;
+    assert.deepEqual(snap.loops.map((l) => l.text), [loopCanary]);
+    mockState.reply = `Nice. [LOOP: ${loopCanary}]`;
+    await postJson(PORT, '/api/chat', { message: 'remember my interview tuesday', model: 'mock-plain' });
+    snap = (await request({ port: PORT, path: '/api/notes' })).json;
+    assert.equal(snap.loops.length, 1, 'duplicate open loop not added twice');
+    mockState.reply = 'Done. ' + Array.from({ length: 60 }, (_, i) => `[LOOP: loop-${i}-` + 'L'.repeat(400) + ']').join(' ');
+    cr = await postJson(PORT, '/api/chat', { message: 'remind me of lots of upcoming things', model: 'mock-plain' });
+    assert.equal(cr.status, 200);
+    snap = (await request({ port: PORT, path: '/api/notes' })).json;
+    assert.ok(snap.loops.length <= 40, `loops cap 40, got ${snap.loops.length}`);
+    assert.ok(snap.loops.every((l) => l.text.length <= 200), 'loops <= 200 chars');
+    // Re-register the canary loop (the 60-loop flood pushed the old one out of the ring).
+    mockState.reply = `Got it. [LOOP: ${loopCanary}]`;
+    await postJson(PORT, '/api/chat', { message: 'remind me about my interview on Tuesday', model: 'mock-plain' });
+    return `1 open loop deduped; 60 hostile -> capped at 40 x <=200 chars`;
+  });
+
+  await check('open loops stay out of unrelated chats and ride only agenda/reminder turns in the system field', async () => {
+    const loopCanary = 'EXTRA_LOOP_CANARY interview on Tuesday';
+    mockState.reply = 'Plain reply.';
+    const un = await postJson(PORT, '/api/chat', { message: 'tell me something cozy about rain', userMessage: 'tell me something cozy about rain', model: 'mock-plain' });
+    assert.equal(un.status, 200);
+    const b1 = lastGenerate().body;
+    assert.ok(!String(b1.system || '').includes('[LOOP:') && !String(b1.system || '').includes(loopCanary), 'loops must not appear on unrelated turns');
+    const ag = await postJson(PORT, '/api/chat', { message: 'what is on my agenda today?', userMessage: 'what is on my agenda today?', model: 'mock-plain' });
+    assert.equal(ag.status, 200);
+    const b2 = lastGenerate().body;
+    assert.ok(String(b2.system || '').includes(loopCanary), 'open loop in system on agenda turn');
+    assert.ok(String(b2.system || '').includes('[LOOP: the upcoming thing]'), 'loop protocol taught with clipboard block');
+    assert.ok(!String(b2.prompt || '').includes(loopCanary), 'prompt stays clean');
+    const snap = (await request({ port: PORT, path: '/api/notes' })).json;
+    const loop = snap.loops.find((l) => l.text === loopCanary);
+    assert.ok(loop, 'loop present before completing');
+    const done = await postJson(PORT, '/api/notes', { action: 'complete', source: 'loop', id: loop.id });
+    assert.equal(done.status, 200);
+    assert.ok(!done.json.snapshot.loops.some((l) => l.text === loopCanary), 'completed loop leaves the open list');
+    return 'unrelated: absent; agenda: system-only + protocol; loop completion logged';
+  });
+
+  await check('routines claim once per day per slot and summarize notes/wins (no note text in logs)', async () => {
+    await postJson(PORT, '/api/clipboard', { notes: ['EXTRA_ROUTINE_CANARY buy milk'] });
+    let r = await postJson(PORT, '/api/routines/claim', { slot: 'morning' });
+    assert.equal(r.status, 200, `morning -> ${r.status} ${r.text.slice(0, 80)}`);
+    assert.equal(r.json.show, true, 'first morning claim shows');
+    assert.ok(r.json.line.includes('what\'s one thing you want to get done today'), 'morning question line');
+    assert.ok(r.json.line.includes('EXTRA_ROUTINE_CANARY'), 'morning reads the notes list');
+    const again = await postJson(PORT, '/api/routines/claim', { slot: 'morning' });
+    assert.equal(again.status, 200);
+    assert.equal(again.json.show, false, 'second morning claim stays quiet');
+    r = await postJson(PORT, '/api/routines/claim', { slot: 'evening' });
+    assert.equal(r.status, 200, `evening -> ${r.status}`);
+    assert.equal(r.json.show, true, 'first evening claim shows');
+    assert.ok(r.json.line.includes('how did today treat you'), 'evening question line');
+    assert.ok(r.json.doneToday >= 1, 'evening recalls today\'s completed notes');
+    const bad = await postJson(PORT, '/api/routines/claim', { slot: 'midnight' });
+    assert.equal(bad.status, 400, 'invalid slot -> 400');
+    assert.ok(!MAIN.out.includes('EXTRA_ROUTINE_CANARY'), 'routine note text must never be logged');
+    return 'morning/evening claimed once; invalid slot 400; logs count-only';
+  });
+
+  await check('[DOODLE: id] is allowlisted: valid ids become [doodle:id], anything else is stripped', async () => {
+    mockState.reply = 'aww, look at this [DOODLE: cat]';
+    let cr = await postJson(PORT, '/api/chat', { message: 'tell me something cozy about rain', model: 'mock-plain' });
+    assert.equal(cr.status, 200);
+    assert.ok(cr.json.reply.includes('[doodle:cat]'), 'valid doodle becomes a [doodle:cat] token');
+    assert.ok(!cr.json.reply.includes('[DOODLE'), 'raw DOODLE marker never survives');
+    mockState.reply = 'haha [DOODLE: <script>alert(1)</script>] and [DOODLE: notadoodle]';
+    cr = await postJson(PORT, '/api/chat', { message: 'tell me a joke', model: 'mock-plain' });
+    assert.equal(cr.status, 200);
+    assert.ok(!cr.json.reply.includes('<script') && !cr.json.reply.includes('[doodle:'), 'invalid / hostile ids are stripped');
+    const backend = require(path.join(ROOT, 'backend', 'extras.js')).DOODLE_IDS.slice().sort();
+    const rendererSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'doodles.js'), 'utf8');
+    const rendererIds = [...rendererSrc.matchAll(/\['([a-z]+)', '[^']+'\]/g)].map((m) => m[1]).sort();
+    assert.deepEqual(backend, rendererIds, 'backend + renderer doodle allowlists must match');
+    return `${backend.length} ids in sync; valid -> token, hostile -> stripped`;
+  });
+
+  await check('sketchbook stores allowlisted ids only, caps captions/entries, rejects unknown ids', async () => {
+    let r = await postJson(PORT, '/api/sketchbook', { id: 'cat', caption: '  a <b>kitty</b> ' + 'c'.repeat(300) });
+    assert.equal(r.status, 200, `sketch -> ${r.status} ${r.text.slice(0, 80)}`);
+    assert.equal(r.json.item.id, 'cat');
+    assert.ok(r.json.item.caption.length <= 140, 'caption bounded 140');
+    assert.ok(r.json.item.caption.startsWith('a <b>kitty</b>'), 'stored as plain text (rendered via textContent, never HTML)');
+    r = await postJson(PORT, '/api/sketchbook', { id: '<svg onload=alert(1)>', caption: 'x' });
+    assert.equal(r.status, 400, 'unknown/hostile doodle id must 400');
+    for (let i = 0; i < 130; i++) {
+      const s = await postJson(PORT, '/api/sketchbook', { id: 'heart', caption: `h-${i}` });
+      assert.equal(s.status, 200);
+    }
+    const all = (await request({ port: PORT, path: '/api/sketchbook' })).json;
+    assert.ok(all.doodles.length <= 120, `sketchbook cap 120, got ${all.doodles.length}`);
+    return `captions <=140, entries ${all.doodles.length} <=120, hostile id rejected 400`;
+  });
+
+  await check('Question Jar: one fixed question per day, answer saved/bounded/editable; empty rejected', async () => {
+    const k0 = (await request({ port: PORT, path: '/api/keepsakes' })).json;
+    assert.ok(k0.today && k0.today.date.length === 10 && k0.today.question.length > 5, 'today question present');
+    let r = await postJson(PORT, '/api/keepsakes/jar', { answer: '   ' });
+    assert.equal(r.status, 400, 'blank answer -> 400');
+    r = await postJson(PORT, '/api/keepsakes/jar', { answer: 'EXTRA_JAR_CANARY a warm cup of coffee ' + 'j'.repeat(1500) });
+    assert.equal(r.status, 200);
+    assert.ok(r.json.today.answer.startsWith('EXTRA_JAR_CANARY'), 'answer saved');
+    assert.ok(r.json.today.answer.length <= 1000, 'answer bounded 1000');
+    r = await postJson(PORT, '/api/keepsakes/jar', { answer: 'edited answer' });
+    assert.equal(r.status, 200);
+    const k = (await request({ port: PORT, path: '/api/keepsakes' })).json;
+    assert.equal(k.jar.filter((j) => j.date === k.today.date).length, 1, 'one entry per day (edit replaces)');
+    assert.equal(k.today.answer, 'edited answer', 'same-day answer editable');
+    assert.ok(!MAIN.out.includes('EXTRA_JAR_CANARY'), 'jar answer never logged');
+    return 'fixed daily question; 1000-char cap; same-day edit; content-blind logs';
+  });
+
+  await check('diary replies: strict YYYY-MM-DD date, bounded text, only injected on diary-flavoured turns', async () => {
+    mockState.reply = 'Plain.';
+    await postJson(PORT, '/api/chat', { message: 'tell me something cozy about rain', userMessage: 'tell me something cozy about rain', model: 'mock-plain' });
+    assert.ok(!String(lastGenerate().body.system || '').includes('your diary'), 'no diary block on unrelated turns');
+    for (const bad of ['../../etc/passwd', '2026-13-99x', 'today', '', '../2026-01-01']) {
+      const r = await postJson(PORT, '/api/keepsakes/diary-reply', { date: bad, text: 'hi' });
+      assert.equal(r.status, 400, `bad date "${bad}" must 400`);
+    }
+    let r = await postJson(PORT, '/api/keepsakes/diary-reply', { date: '2026-12-28', text: '   ' });
+    assert.equal(r.status, 400, 'blank reply must 400');
+    r = await postJson(PORT, '/api/keepsakes/diary-reply', { date: '2026-12-28', text: 'EXTRA_DIARY_CANARY that made me smile ' + 'r'.repeat(2000) });
+    assert.equal(r.status, 200, `reply -> ${r.status} ${r.text.slice(0, 80)}`);
+    assert.ok(r.json.reply.text.length <= 1500, 'reply bounded 1500');
+    await postJson(PORT, '/api/chat', { message: 'what did you write in your diary?', userMessage: 'what did you write in your diary?', model: 'mock-plain' });
+    const body = lastGenerate().body;
+    assert.ok(String(body.system || '').includes('EXTRA_DIARY_CANARY'), 'diary reply reachable in system on diary turn');
+    assert.ok(!String(body.prompt || '').includes('EXTRA_DIARY_CANARY'), 'diary reply never in the chat prompt');
+    const k = (await request({ port: PORT, path: '/api/keepsakes' })).json;
+    assert.ok(Array.isArray(k.diary), 'diary entries listed');
+    assert.ok(!MAIN.out.includes('EXTRA_DIARY_CANARY'), 'diary reply never logged');
+    return 'bad dates/blank 400; <=1500; system-only on diary turns; logs clean';
+  });
+
+  await check('Our Year keepsake HTML-escapes every stored value and runs no scripts (CSP default-src none)', async () => {
+    const { buildYearKeepsake } = require(path.join(ROOT, 'src', 'year-keepsake.js'));
+    const dir = fs.mkdtempSync(path.join(TMP, 'year-'));
+    const year = new Date().getFullYear();
+    fs.writeFileSync(path.join(dir, 'memory.json'), JSON.stringify({ facts: [{ text: 'YEAR_XSS_CANARY <script>alert(1)</script> & <img src=x onerror=alert(2)>', ts: new Date().toISOString() }] }));
+    fs.writeFileSync(path.join(dir, 'diary.md'), `# Lily's Diary\n\n## ${year}-01-02\nline with <svg onload=alert(3)> inside\n`);
+    fs.writeFileSync(path.join(dir, 'keepsakes.json'), JSON.stringify({ jar: [{ date: `${year}-01-03`, question: 'q <b>x</b>', answer: 'a & <script>alert(4)</script>', answeredAt: '' }], replies: [{ date: `${year}-01-02`, text: 'reply </div><script>alert(5)</script>', ts: '' }] }));
+    fs.writeFileSync(path.join(dir, 'sketchbook.json'), JSON.stringify({ doodles: [{ id: 'cat', caption: '<img src=x onerror=alert(6)>', ts: `${year}-01-04T00:00:00Z` }, { id: '<script>', caption: 'bad id', ts: '' }] }));
+    fs.writeFileSync(path.join(dir, 'notes.json'), JSON.stringify({ done: [{ text: 'win <script>alert(7)</script>', at: Date.parse(`${year}-01-05T00:00:00Z`) }] }));
+    fs.writeFileSync(path.join(dir, 'study.json'), JSON.stringify({ totalSessions: 3, streak: 2 }));
+    const envKeys = ['LILY_MEMORY_FILE', 'LILY_DIARY_FILE', 'LILY_KEEPSAKES_FILE', 'LILY_SKETCH_FILE', 'LILY_NOTES_FILE'];
+    const savedEnv = {};
+    for (const k of envKeys) { savedEnv[k] = process.env[k]; delete process.env[k]; }
+    let out;
+    try { out = buildYearKeepsake({ dataDir: dir, year }); }
+    finally { for (const k of envKeys) { if (savedEnv[k] !== undefined) process.env[k] = savedEnv[k]; } }
+    assert.equal(out.name, `our-year-${year}.html`);
+    assert.ok(out.html.includes('default-src \'none\''), 'CSP meta present');
+    assert.ok(!/<script/i.test(out.html), 'no script tag at all in the keepsake');
+    assert.ok(!out.html.includes('<img src=x') && !out.html.includes('<svg onload'), 'stored tags escaped');
+    assert.ok(out.html.includes('YEAR_XSS_CANARY &lt;script&gt;'), 'memory escaped');
+    assert.ok(out.html.includes('&lt;script&gt;alert(4)&lt;/script&gt;'), 'jar answer escaped');
+    assert.ok(out.html.includes('Our Year with Lily'), 'title present');
+    assert.ok(!/https?:\/\//i.test(out.html), 'no remote URLs');
+    return `${out.html.length} chars, all data escaped, zero scripts/URLs`;
+  });
+
+  await check('Read with me: document saved with caps (400k chars, 200-char name), bookmark clamped, clear works, logs clean', async () => {
+    let r = await postJson(PORT, '/api/reading', { chunkIndex: 3 });
+    assert.equal(r.status, 400, 'bookmark without a document -> 400');
+    r = await postJson(PORT, '/api/reading', { name: 'EXTRA_READ_CANARY ' + 'n'.repeat(400), text: 'EXTRA_READ_BODY_CANARY ' + 'w '.repeat(300000), chunkCount: 5000, chunkIndex: 4321 });
+    assert.equal(r.status, 200, `doc -> ${r.status} ${r.text.slice(0, 80)}`);
+    assert.ok(r.json.reading.text.length <= 400000, 'text bounded 400k');
+    assert.ok(r.json.reading.name.length <= 200, 'name bounded 200');
+    assert.ok(r.json.reading.chunkIndex <= 4999 && r.json.reading.chunkIndex >= 0, 'chunk index clamped');
+    r = await postJson(PORT, '/api/reading', { chunkIndex: 999999 });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.reading.chunkIndex, 4999, 'bookmark clamped to last chunk');
+    let g = (await request({ port: PORT, path: '/api/reading' })).json;
+    assert.equal(g.reading.chunkIndex, 4999, 'bookmark persisted');
+    assert.ok(!MAIN.out.includes('EXTRA_READ_BODY_CANARY') && !MAIN.out.includes('EXTRA_READ_CANARY'), 'document text/name never logged');
+    r = await postJson(PORT, '/api/reading', { clear: true });
+    assert.equal(r.status, 200);
+    g = (await request({ port: PORT, path: '/api/reading' })).json;
+    assert.equal(g.reading.text, '', 'cleared');
+    r = await postJson(PORT, '/api/reading', { name: 'blank', text: '   ' });
+    assert.equal(r.status, 400, 'empty document rejected');
+    return '400k text cap; 200 name cap; bookmark clamped; clear; logs clean';
+  });
+
+  await check('D26: foreign origins cannot write any extras store (notes, routines, sketchbook, keepsakes, reading); "Voice engine: Off" unload is guarded', async () => {
+    // "Voice engine: Off" reuses /api/tts/warm with engine="off": the backend
+    // stops every running TTS worker (frees VRAM/RAM) and reports what stopped.
+    const offIdle = await postJson(PORT, '/api/tts/warm', { engine: 'off' });
+    assert.equal(offIdle.status, 200, `off -> ${offIdle.status} ${offIdle.text.slice(0, 80)}`);
+    assert.equal(offIdle.json.ok, true);
+    assert.equal(offIdle.json.engine, 'off');
+    assert.deepEqual(offIdle.json.unloaded, [], 'idle backend has no TTS workers to stop');
+    for (const [p, body] of [
+      ['/api/notes', { add: 'gentle', text: 'owned' }],
+      ['/api/routines/claim', { slot: 'morning' }],
+      ['/api/sketchbook', { id: 'cat', caption: 'owned' }],
+      ['/api/keepsakes/jar', { answer: 'owned' }],
+      ['/api/keepsakes/diary-reply', { date: '2026-01-01', text: 'owned' }],
+      ['/api/reading', { name: 'x', text: 'owned' }],
+      ['/api/tts/warm', { engine: 'off' }],
+    ]) {
+      const r = await postJson(PORT, p, body, { Origin: 'https://evil.example' });
+      assert.equal(r.status, 403, `${p} foreign origin -> ${r.status}`);
+      assert.equal(r.json && r.json.error, 'Origin not allowed.');
+      const t = await request({ port: PORT, method: 'POST', path: p, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+      assert.equal(t.status, 415, `${p} text/plain -> ${t.status}`);
+    }
+    const ok = await postJson(PORT, '/api/notes', { add: 'gentle', text: 'from electron' }, { Origin: 'app://lily' });
+    assert.equal(ok.status, 200, `app://lily -> ${ok.status}`);
+    return '403 foreign origin + 415 non-JSON on all write routes incl. voice Off; engine=off no-op idle; app://lily 200';
+  });
+
+  await check('D26 static: extras/doodle modules are DOM-safe (no innerHTML/eval), CSP intact, extras live in the chat panel', async () => {
+    for (const file of ['extras.js', 'doodles.js', 'ambience.js']) {
+      const src = fs.readFileSync(path.join(ROOT, 'src', 'renderer', file), 'utf8');
+      assert.ok(!/\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write|\beval\s*\(|new\s+Function\s*\(/.test(src), `${file}: unsafe HTML/eval primitive found`);
+      const urls = src.match(/https?:\/\/[^\s'"`)]+/g) || [];
+      const bad = urls.filter((u) => u !== 'http://www.w3.org/2000/svg' && !u.startsWith('http://localhost:3001'));
+      assert.deepEqual(bad, [], `${file}: remote URL(s) not allowed: ${bad.join(', ')}`);
+    }
+    const html = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'chat.html'), 'utf8');
+    assert.ok(html.includes("script-src 'self'") && !/script-src[^;]*unsafe-inline/.test(html), 'chat CSP script-src stays self-only');
+    assert.ok(html.includes('id="chat-extras-toggle"') && html.includes('id="extras-panel"'), 'extras button + panel live in the chat window');
+    assert.ok(html.indexOf('id="chat-settings-toggle"') < html.indexOf('id="chat-extras-toggle"'), 'extras button sits under/after the settings gear in the header');
+    const doodleSrc = fs.readFileSync(path.join(ROOT, 'src', 'renderer', 'doodles.js'), 'utf8');
+    assert.ok(doodleSrc.includes('createElementNS') && !doodleSrc.includes('.innerHTML'), 'doodles are built with createElementNS only');
+    // Project root stays tidy: double-click .bat launchers only, PowerShell in scripts\.
+    const rootFiles = fs.readdirSync(ROOT, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+    assert.deepEqual(rootFiles.filter((n) => n.toLowerCase().endsWith('.ps1')), [], 'no .ps1 files may sit in the project root');
+    for (const [bat, ps1] of [
+      ['Start Lily.bat', 'start-lily.ps1'],
+      ['Start Lily Phone.bat', 'start-lily-phone.ps1'],
+      ['Stop Lily.bat', 'stop-lily.ps1'],
+      ["Erase Lily's Memories.bat", 'erase-lily-memories.ps1'],
+      ['setup-lily.bat', 'scripts\\ensure-pairing-token.ps1'],
+      ['wireguard-setup.bat', 'scripts\\wireguard-setup.ps1'],
+    ]) {
+      const txt = fs.readFileSync(path.join(ROOT, bat), 'utf8');
+      const wanted = bat === 'setup-lily.bat' || bat === 'wireguard-setup.bat' ? ps1 : 'scripts\\' + ps1;
+      assert.ok(txt.includes(wanted), `${bat} must call ${wanted}`);
+    }
+    for (const f of ['start-lily.ps1', 'start-lily-phone.ps1', 'stop-lily.ps1', 'erase-lily-memories.ps1']) {
+      const src = fs.readFileSync(path.join(ROOT, 'scripts', f), 'utf8');
+      assert.ok(src.includes('Split-Path -Parent $PSScriptRoot'), `${f}: project root must be the parent of scripts\\`);
+    }
+    const phoneSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'start-lily-phone.ps1'), 'utf8');
+    assert.ok(phoneSrc.includes("Join-Path $PSScriptRoot 'docked-network.ps1'"), 'start-lily-phone.ps1 must find docked-network.ps1 next to itself');
+    const eraseSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'erase-lily-memories.ps1'), 'utf8');
+    assert.ok(eraseSrc.includes("Join-Path $PSScriptRoot 'stop-lily.ps1'"), 'erase-lily-memories.ps1 must find stop-lily.ps1 next to itself');
+    // Fresh-PC setup scripts: native exe calls go through the stderr-safe helper (no bare '& ... *>' with Stop).
+    for (const f of ['setup-stt.ps1', 'setup-chatterbox.ps1']) {
+      const src = fs.readFileSync(path.join(ROOT, 'scripts', f), 'utf8');
+      assert.ok(src.includes('function Invoke-Native') && src.includes("ErrorActionPreference = 'Continue'"), `${f}: missing stderr-safe Invoke-Native helper`);
+      assert.ok(!/--version\s*\*>/.test(src), `${f}: no separate python version probes`);
+      assert.ok(!/=\s*Invoke-Native\b/.test(src), `${f}: never capture pip output as the exit code (read $LASTEXITCODE)`);
+    }
+    const sttReq = fs.readFileSync(path.join(ROOT, 'requirements', 'stt-whisper.txt'), 'utf8');
+    const sttReqBody = sttReq.split(/\r?\n/).filter((l) => !l.trim().startsWith('#')).join('\n');
+    assert.ok(sttReqBody.includes('faster-whisper==') && !/luxtts|piper_phonemize|librosa/.test(sttReqBody), 'stt-whisper.txt must stay the clean STT-only freeze');
+    return 'extras/doodles/ambience DOM-safe; chat CSP intact; root .bat-only layout + scripts\\; fresh-PC setup helpers sane';
   });
 
   // =========================================================================

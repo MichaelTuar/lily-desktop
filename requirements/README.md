@@ -9,7 +9,14 @@ was captured with exact versions on 2026-12-25:
 | File | Virtual env folder | Python | Packages | Used by |
 |---|---|---|---|---|
 | `tts-chatterbox.txt` | `tts-env-chatterbox\` | 3.11.9 | 114 | GPU voice worker (`backend/tts_chatterbox.py`) |
-| `stt-whisper.txt` | `tts-env\` | 3.12.16 | 56 | Speech-to-text worker (`backend/stt_worker.py`, faster-whisper) |
+| `stt-whisper.txt` | `tts-env\` | 3.12.16 | 27 | Speech-to-text worker (`backend/stt_worker.py`, faster-whisper) |
+
+> **2026-12-28 fresh-install fix:** `stt-whisper.txt` was re-frozen from a brand-new Python 3.12
+> venv after testing `scripts\setup-stt.ps1` in an empty folder. The first capture (56 packages)
+> carried experimental extras (`luxtts-onnx`, `piper_phonemize`, `librosa`, ...) that the
+> speech-to-text worker never imports and that no longer install on Python 3.12. The same night
+> `setup-stt.ps1` and `setup-chatterbox.ps1` were fixed so a fresh PC (no venv yet) no longer
+> aborts on PowerShell's native-stderr handling.
 
 The easiest way is `setup-lily.bat` (or the two helper scripts it calls):
 `scripts\setup-stt.ps1` builds `tts-env` and downloads the Whisper `base.en`

@@ -14,9 +14,13 @@
       <span id="chat-title">Lily</span>
       <div id="chat-header-actions">
         <select id="chat-model" title="Model"></select>
-        <button id="chat-settings-toggle" type="button" title="Mic &amp; chat settings" aria-label="Mic and chat settings" aria-expanded="false">⚙</button>
+        <div id="chat-header-buttons">
+          <button id="chat-settings-toggle" type="button" title="Mic &amp; chat settings" aria-label="Mic and chat settings" aria-expanded="false">⚙</button>
+          <button id="chat-extras-toggle" type="button" title="Lily's extras — notes, rain, desk, study, doodles, keepsakes" aria-label="Lily's extras" aria-expanded="false">✨</button>
+        </div>
       </div>
     </div>
+
     <div id="chat-settings" class="hidden" role="dialog" aria-label="Mic settings">
       <div class="settings-title">Microphone</div>
       <label class="setting-option">
@@ -58,6 +62,136 @@
       </label>
       <div id="tts-engine-status" class="settings-note"></div>
     </div>
+
+    <!-- Lily's extras: everything new lives here (opened by the ✨ button
+         right under the gear), never in the right-click menu. Tabs: Notes /
+         Rain / Desk / Study / Doodles / Keepsakes. -->
+    <div id="extras-panel" class="hidden" role="dialog" aria-label="Lily's extras">
+      <div id="extras-tabs" role="tablist" aria-label="Extras sections">
+        <button type="button" class="extras-tab active" data-tab="notes" role="tab" aria-selected="true">Notes</button>
+        <button type="button" class="extras-tab" data-tab="ambience" role="tab" aria-selected="false">Rain</button>
+        <button type="button" class="extras-tab" data-tab="desk" role="tab" aria-selected="false">Desk</button>
+        <button type="button" class="extras-tab" data-tab="study" role="tab" aria-selected="false">Study</button>
+        <button type="button" class="extras-tab" data-tab="doodles" role="tab" aria-selected="false">Doodles</button>
+        <button type="button" class="extras-tab" data-tab="keepsakes" role="tab" aria-selected="false">Keep</button>
+      </div>
+      <div id="extras-body">
+        <!-- ---------------- Notes: sticky notes + recall + routines ------- -->
+        <section id="extras-tab-notes" class="extras-panel-section">
+          <div class="extras-title">Sticky notes</div>
+          <label class="extras-check">
+            <input type="checkbox" id="notes-layer-toggle" checked />
+            <span><b>Pin notes above the chat</b><small>Your Remind-Me notes, open loops and Lily's little notes - check one off or dismiss it with a click.</small></span>
+          </label>
+          <div class="extras-row">
+            <input type="text" id="notes-add-input" maxlength="200" placeholder="Add a note…" autocomplete="off" />
+            <button type="button" id="notes-add-btn" class="extras-btn">Add</button>
+          </div>
+          <button type="button" id="notes-gentle-btn" class="extras-btn wide">Ask Lily for a gentle note</button>
+          <div class="extras-note">Reminders you tell Lily ("remind me about…") and things coming up ("interview Tuesday") show up on the notes layer too.</div>
+          <div class="extras-title">Morning &amp; evening routines</div>
+          <label class="extras-check">
+            <input type="checkbox" id="routines-toggle" checked />
+            <span><b>Little daily check-ins</b><small>Morning: "what's one thing you want to get done today?" + your notes. Evening: "how did today treat you?" + what got done. Skippable, no guilt.</small></span>
+          </label>
+        </section>
+
+        <!-- ---------------- Ambience: Rain on the window ------------------- -->
+        <section id="extras-tab-ambience" class="extras-panel-section hidden">
+          <div class="extras-title">Rain on the window</div>
+          <div id="ambience-presets" class="extras-chips"></div>
+          <label class="extras-slider-row"><span>Volume</span><input type="range" id="ambience-volume" min="0" max="100" step="1" value="50" /></label>
+          <div id="ambience-layers" class="extras-layers"></div>
+          <label class="extras-check">
+            <input type="checkbox" id="ambience-focus-auto" checked />
+            <span><b>Focus rain</b><small>Start the rain mix when Focus Mode starts, stop it when the timer stops.</small></span>
+          </label>
+          <div class="extras-note">Synthesized live - no files, no downloads. The Hangout rooms use the same trick for their own ambience.</div>
+        </section>
+
+        <!-- ---------------- Desk: Desk Drawer + roommates + timestamps ----- -->
+        <section id="extras-tab-desk" class="extras-panel-section hidden">
+          <div class="extras-title">Desk Drawer <span class="extras-free">free · no shop</span></div>
+          <div class="extras-note">A little catalogue of things for Lily's side of the window. Toggle what you like - empty is fine, the default is just the lamp and the mug.</div>
+          <div id="desk-props" class="extras-checklist">
+            <label class="extras-check"><input type="checkbox" data-prop="lamp" /><span><b>Desk lamp</b><small>Warm little lamp - click it in her window to cycle the lighting.</small></span></label>
+            <label class="extras-check"><input type="checkbox" data-prop="mug" /><span><b>Coffee mug</b><small>Steams when you send a message.</small></span></label>
+            <label class="extras-check"><input type="checkbox" data-prop="plant" /><span><b>Little plant</b><small>Grows slowly over weeks, a little every day.</small></span></label>
+            <label class="extras-check"><input type="checkbox" data-prop="frame" /><span><b>Polaroid</b><small>A little standing photo from your story.</small></span></label>
+            <label class="extras-check"><input type="checkbox" data-prop="books" /><span><b>Stack of books</b><small>Cozy reading pile for the corner.</small></span></label>
+            <label class="extras-check"><input type="checkbox" data-prop="shell" /><span><b>Seashell</b><small>A small keepsake from a beach day.</small></span></label>
+          </div>
+          <div class="extras-title">Roommates</div>
+          <div class="extras-checklist">
+            <label class="extras-check"><input type="checkbox" data-pet="mochi" /><span><b>Mochi</b><small>Curls up by the lamp, reacts when Lily talks or you pat him.</small></span></label>
+            <label class="extras-check"><input type="checkbox" data-pet="lumi" /><span><b>Lumi</b><small>Drifts around near her shoulder and glows when she's happy.</small></span></label>
+          </div>
+          <div class="extras-note">Tap a pet in her window for a tiny reaction. Picking them up and setting them down is a someday thing.</div>
+          <div class="extras-title">Chat</div>
+          <label class="extras-check"><input type="checkbox" id="timestamps-toggle" checked /><span><b>Show message timestamps</b><small>Small time under each chat bubble (desktop chat).</small></span></label>
+        </section>
+
+        <!-- ---------------- Study: Parallel Play + Read with me ------------ -->
+        <section id="extras-tab-study" class="extras-panel-section hidden">
+          <div class="extras-title">Study with me</div>
+          <label class="extras-check">
+            <input type="checkbox" id="parallel-play-toggle" checked />
+            <span><b>Parallel play</b><small>While Focus Mode is running, Lily settles into a working pose and keeps chatter minimal until the timer ends.</small></span>
+          </label>
+          <div class="extras-note">Focus Mode itself is still on Lily's right-click menu (it owns the timer).</div>
+          <div class="extras-title">Read with me</div>
+          <div class="extras-row">
+            <button type="button" id="reader-pick" class="extras-btn">Choose a document…</button>
+            <span id="reader-doc-name" class="extras-doc-name">nothing loaded</span>
+          </div>
+          <div id="reader-controls" class="reader-controls">
+            <button type="button" id="reader-prev" title="Previous chunk">⏮</button>
+            <button type="button" id="reader-play" title="Play / pause">▶</button>
+            <button type="button" id="reader-next" title="Next chunk">⏭</button>
+            <span id="reader-progress">0 / 0</span>
+          </div>
+          <label class="extras-slider-row"><span>Speed <b id="reader-speed-label">1.0×</b></span><input type="range" id="reader-speed" min="75" max="150" step="5" value="100" /></label>
+          <div id="reader-text" class="reader-text">Pick a PDF, text or article and Lily will read it aloud a chunk at a time. Your place is bookmarked.</div>
+          <div class="extras-row">
+            <button type="button" id="reader-chat" class="extras-btn" disabled>Chat about this</button>
+            <button type="button" id="reader-clear" class="extras-btn">Unload</button>
+          </div>
+          <div id="reader-status" class="extras-note"></div>
+        </section>
+
+        <!-- ---------------- Doodles: sketchbook ---------------------------- -->
+        <section id="extras-tab-doodles" class="extras-panel-section hidden">
+          <div class="extras-title">Lily's sketchbook</div>
+          <div class="extras-row">
+            <button type="button" id="sketchbook-new" class="extras-btn">New doodle</button>
+            <button type="button" id="sketchbook-picker-btn" class="extras-btn">Send one…</button>
+          </div>
+          <div id="sketchbook-list" class="sketchbook-list"></div>
+          <div class="extras-note">Doodles are drawn live (no images saved). Click any sketch to send it as a sticker, or use the ✎ button beside + at the bottom of chat. Lily can doodle back when a reply calls for it.</div>
+        </section>
+
+        <!-- ---------------- Keepsakes: Question Jar + diary reply + Our Year -->
+        <section id="extras-tab-keepsakes" class="extras-panel-section hidden">
+          <div class="extras-title">Question Jar</div>
+          <div id="jar-question" class="jar-question">…</div>
+          <textarea id="jar-answer" rows="2" maxlength="1000" placeholder="your answer…"></textarea>
+          <div class="extras-row">
+            <button type="button" id="jar-save" class="extras-btn">Save answer</button>
+            <span id="jar-status" class="extras-doc-name"></span>
+          </div>
+          <div id="jar-history" class="jar-history"></div>
+          <div class="extras-title">Reply to her diary</div>
+          <div id="diary-list" class="diary-list"><div class="extras-note">No diary entries yet - she writes one line on days you talk.</div></div>
+          <div class="extras-title">Our Year</div>
+          <div class="extras-note">A private offline keepsake page: memories, diary highlights, jar answers, doodles and study time - all from this PC, nothing uploaded.</div>
+          <div class="extras-row">
+            <button type="button" id="year-btn" class="extras-btn">Make "Our Year with Lily"</button>
+          </div>
+          <div id="year-status" class="extras-note"></div>
+        </section>
+      </div>
+    </div>
+
     <div id="chat-voice-row">
       <select id="voice-select" title="Lily's voice (custom clips from the voices folder)"></select>
       <button id="voice-preview" type="button" title="Hear this voice">▶</button>
@@ -73,17 +207,23 @@
       <button id="study-reset" type="button" title="Reset the timer">↺</button>
       <input id="study-note" type="text" placeholder="what are you working on?" maxlength="200" />
     </div>
+    <!-- Sticky notes layer: reminders + open loops + Lily's gentle notes -->
+    <div id="notes-tray" class="hidden" aria-label="Sticky notes"></div>
     <div id="chat-messages"></div>
     <div id="chat-status" class="hidden"></div>
     <div id="chat-attachments" class="hidden" aria-label="Attached files"></div>
+    <div id="doodle-picker" class="hidden" aria-label="Send a doodle"></div>
     <div id="chat-input-row">
       <button id="chat-attach" type="button" title="Attach a file for Lily to read (text, PDF, Word .docx, image…)" aria-label="Attach file">+</button>
+      <button id="chat-doodle" type="button" title="Send a doodle sticker" aria-label="Send a doodle">✎</button>
       <input id="chat-input" placeholder="Say something…" autocomplete="off" />
       <button id="chat-mic" type="button" title="Talk to Lily (microphone)" aria-label="Microphone">🎤</button>
       <button id="chat-send" type="button">Send</button>
     </div>
     <input id="chat-attach-input" type="file" multiple hidden
            accept=".pdf,.doc,.docx,.docm,.odt,.rtf,.txt,.md,.markdown,.csv,.tsv,.json,.jsonl,.xml,.yaml,.yml,.html,.htm,.srt,.vtt,.log,.ini,.cfg,.toml,.tex,.js,.mjs,.cjs,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.hpp,.cs,.go,.rs,.rb,.php,.sh,.bat,.cmd,.ps1,.sql,.css,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.avif,.ico,.svg,text/*,image/*" />
+    <input id="reader-file-input" type="file" hidden
+           accept=".pdf,.doc,.docx,.docm,.odt,.rtf,.txt,.md,.markdown,.html,.htm,.csv,.json,text/*" />
   </div>
   <script type="module" src="/chat.js"></script>
 </body>

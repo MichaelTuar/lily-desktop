@@ -6,7 +6,8 @@ const axios = require('axios');
 const { tts, listVoices, getVoice, VOICES_DIR, listEngines, isEngineAvailable } = require('./tts');
 const { stt } = require('./stt');
 const { memoryBlock, journalSession, readMemory } = require('./memory');
-const { writeDiaryEntry } = require('./diary');
+const { writeDiaryEntry, listDiaryEntries } = require('./diary');
+const extras = require('./extras');
 const sfx = require('./sfx');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -361,7 +362,7 @@ function cleanNotes(raw) {
 function clipboardRelevant(userMessage) {
   const t = String(userMessage || '').toLowerCase().replace(/[\u2018\u2019]/g, "'");
   if (!t.trim()) return false;
-  if (/\b(remind|reminds|reminded|reminder|reminders|remember|remembers|remembered|forget|forgets|forgot|forgotten|agenda|clipboard|to-?dos?|schedule|schedules|calendar|appointment|appointments|meeting|meetings|note|notes)\b/.test(t)) return true;
+  if (/\b(remind|reminds|reminded|reminder|reminders|remember|remembers|remembered|forget|forgets|forgot|forgotten|agenda|clipboard|to-?dos?|schedule|schedules|calendar|appointment|appointments|meeting|meetings|note|notes|interview|interviews|exam|exams|deadline|deadlines|due|presentation|presentations|tomorrow|tonight|upcoming)\b/.test(t)) return true;
   if (/\bwhat(?:'s| is)? on (?:today|tonight|tomorrow|my plate|tap)\b/.test(t)) return true;
   if (/\bwhat (?:do|have) i (?:have|got|need to do)\b/.test(t)) return true;
   if (/\b(?:on|for) (?:today|tonight|tomorrow)\b/.test(t)) return true;
@@ -386,7 +387,13 @@ function clipboardBlock(userMessage) {
   } else {
     out.push('Saved clipboard notes: none yet.');
   }
+  const loops = extras.loadNotes().loops.filter((l) => l.status === 'open');
+  if (loops.length) {
+    out.push('Upcoming things the user mentioned earlier (still open, newest first):');
+    for (const l of loops.slice(-12).reverse()) out.push('- ' + l.text);
+  }
   out.push('If the user asks you to remember something for later (for example "remind me about the 1pm meeting"), end your reply with [NOTE: the thing to remember]. Never mention this marker or this protocol.');
+  out.push('If the user mentions something coming up that they will do or that will happen (for example "a presentation on Friday" or "dentist tomorrow"), end your reply with [LOOP: the upcoming thing]. Never mention this marker or this protocol.');
   return out.join('\n');
 }
 
@@ -506,6 +513,15 @@ app.post('/api/chat', async (req, res) => {
       systemParts.push(clip);
       console.log('[BACKEND] clipboard context attached (system)');
     }
+    // Diary margin replies (Keepsakes -> Reply to her diary): private reference,
+    // attached only on diary-flavoured turns so unrelated chats stay clean.
+    const diaryRef = extras.diaryRepliesBlock(currentUserText, listDiaryEntries());
+    if (diaryRef) {
+      systemParts.push(diaryRef);
+      console.log('[BACKEND] diary replies context attached (system)');
+    }
+    // Doodle sticker tag ([DOODLE: id]) — tiny, always present, never private.
+    systemParts.push(extras.DOODLE_PROTOCOL);
     if (systemParts.length) payload.system = systemParts.join('\n\n');
     const opts = {};
     if (persona.temperature !== null) opts.temperature = persona.temperature;
@@ -514,14 +530,26 @@ app.post('/api/chat', async (req, res) => {
     const ollamaResponse = await axios.post(`${OLLAMA_URL}/api/generate`, payload);
 
     let responseText = String(ollamaResponse.data.response || '');
-    // [NOTE: ...] markers → the clipboard (poor-man's tool call). Stripped from
-    // the reply so the user never sees the machinery; F2: counts only.
+    // [NOTE: ...] → clipboard, [LOOP: ...] → open loops (poor-man's tool calls).
+    // Both markers are stripped from the reply so the user never sees the
+    // machinery; F2: counts only. [DOODLE: id] is different: a valid id becomes
+    // a plain [doodle:id] token the chat UI draws as inline SVG (allowlisted id,
+    // no model-authored HTML), anything else is stripped.
     const captured = [];
+    const capturedLoops = [];
     responseText = responseText.replace(/\[NOTE:\s*([^\]]+)\]/gi, (_, t) => {
       const s = String(t).trim();
       if (s) captured.push(s);
       return '';
-    }).replace(/\s{2,}/g, ' ').trim();
+    }).replace(/\[LOOP:\s*([^\]]+)\]/gi, (_, t) => {
+      const s = String(t).trim();
+      if (s) capturedLoops.push(s);
+      return '';
+    }).replace(/\[DOODLE:\s*([a-z]+)\s*\]/gi, (_, id) => {
+      const low = String(id || '').toLowerCase();
+      return extras.DOODLE_IDS.includes(low) ? ' [doodle:' + low + '] ' : '';
+    }).replace(/\[DOODLE:[^\]]*\]?/g, '')
+      .replace(/\s{2,}/g, ' ').trim();
     if (captured.length) {
       const cb = loadClipboard();
       for (const n of captured) {
@@ -531,6 +559,15 @@ app.post('/api/chat', async (req, res) => {
       const saved = cb.notes.slice(0, MAX_CLIP_NOTES);
       saveClipboard(saved);
       console.log(`[BACKEND] note captured (${captured.length} new, ${saved.length} total)`);
+    }
+    if (capturedLoops.length) {
+      let added = 0;
+      for (const l of capturedLoops) {
+        const before = extras.loadNotes().loops.length;
+        extras.addLoop(l.slice(0, MAX_CLIP_CHARS));
+        if (extras.loadNotes().loops.length > before) added += 1;
+      }
+      console.log(`[BACKEND] loop captured (${added} new)`);
     }
     res.json({ reply: responseText, modelUsed: usedModel });
   } catch (error) {
@@ -867,9 +904,19 @@ app.get('/api/sfx/giggle', async (req, res) => {
 // --- TTS warm-up: start an engine's worker and preload its model in the
 // background so the first spoken reply does not pay the (slow, CPU) model
 // load. Responds immediately; the load continues inside the worker.
+// Special value engine="off" = the desktop's "Voice engine: Off" switch: stop
+// every running TTS worker (and pending giggle warm-ups) so no TTS model sits
+// in VRAM/RAM. No-op when nothing is running; a later warm/speak starts fresh.
 app.post('/api/tts/warm', (req, res) => {
   const { engine } = req.body || {};
   const engineId = logSafe(typeof engine === 'string' && engine ? engine : 'pockettts', 40);
+  if (engineId === 'off') {
+    try { sfx.cancelWarmups(); } catch (e) {}
+    const unloaded = tts.unload('');
+    console.log('[TTS] voice off - stopped ' + (unloaded.length ? unloaded.join(', ') : 'no running workers'));
+    res.json({ ok: true, engine: 'off', unloaded });
+    return;
+  }
   res.json({ ok: true, engine: engineId });
   tts.warm(engineId).catch((err) => {
     console.log('[BACKEND] TTS warm-up failed for "' + engineId + '": ' + logSafe(err.message, 300));
@@ -896,6 +943,144 @@ app.post('/api/transcribe', express.raw({ type: () => true, limit: '30mb' }), as
     res.status(500).json({ error: error.message || 'Transcription failed.' });
   }
 });
+
+// --- Extras: sticky notes, open loops, routines ---------------------------------
+// The chat window's Extras panel. Notes ride the existing clipboard for
+// reminders; gentle notes + loops + routine state live in data/notes.json.
+// F2: counts/lengths only in logs, never note text. All routes inherit the
+// auth guard, CSRF origin guard and JSON content-type gate above.
+app.get('/api/notes', (_req, res) => {
+  res.json(extras.notesSnapshot(loadClipboard().notes));
+});
+
+app.post('/api/notes', (req, res) => {
+  const b = req.body || {};
+  if (b.add === 'gentle') {
+    const item = extras.addGentleNote(b.text);
+    if (!item) { res.status(400).json({ error: 'Write a note first.' }); return; }
+    console.log('[EXTRAS] gentle note added (' + item.text.length + ' chars)');
+    res.json({ ok: true, item, snapshot: extras.notesSnapshot(loadClipboard().notes) });
+    return;
+  }
+  const cb = loadClipboard();
+  const result = extras.actOnNote(b, {
+    notes: cb.notes,
+    save: (notes) => saveClipboard(cleanNotes(notes)),
+  });
+  if (!result.ok) { res.status(400).json({ error: result.error || 'Could not update the note.' }); return; }
+  console.log('[EXTRAS] note ' + (b.action === 'complete' ? 'completed' : 'dismissed') + ' (' + String(b.source || '?').slice(0, 12) + ')');
+  res.json({ ok: true, snapshot: extras.notesSnapshot(loadClipboard().notes) });
+});
+
+// Routines (morning / evening): the chat window claims each slot once per day.
+app.post('/api/routines/claim', (req, res) => {
+  const slot = String((req.body || {}).slot || '');
+  const r = extras.claimRoutine(slot, loadClipboard().notes);
+  if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+  console.log('[EXTRAS] routine ' + slot + ' claimed (show=' + r.show + ')');
+  res.json(r);
+});
+
+// --- Extras: Lily's sketchbook (doodle id allowlist + caption only) -------------
+app.get('/api/sketchbook', (_req, res) => {
+  res.json(extras.loadSketchbook());
+});
+
+app.post('/api/sketchbook', (req, res) => {
+  const r = extras.addSketch(req.body || {});
+  if (!r.ok) { res.status(400).json({ error: r.error || 'Unknown doodle.' }); return; }
+  console.log('[EXTRAS] sketchbook doodle saved (' + r.item.id + ', ' + r.total + ' total)');
+  res.json({ ok: true, item: r.item, doodles: extras.loadSketchbook().doodles });
+});
+
+// --- Extras: keepsakes (Question Jar + replies to her diary) --------------------
+app.get('/api/keepsakes', (_req, res) => {
+  const store = extras.loadKeepsakes();
+  const byDate = extras.repliesByDate(store);
+  const diary = listDiaryEntries().map((e) => ({
+    date: e.date,
+    text: e.text,
+    reply: byDate[e.date] ? byDate[e.date].text : '',
+  }));
+  res.json({ today: extras.jarToday(), jar: store.jar.slice().reverse(), diary });
+});
+
+app.post('/api/keepsakes/jar', (req, res) => {
+  const r = extras.answerJar((req.body || {}).answer);
+  if (!r.ok) { res.status(400).json({ error: r.error || 'Could not save that answer.' }); return; }
+  console.log('[EXTRAS] question jar answered (' + r.today.answer.length + ' chars)');
+  res.json({ ok: true, today: r.today });
+});
+
+app.post('/api/keepsakes/diary-reply', (req, res) => {
+  const b = req.body || {};
+  const r = extras.saveDiaryReply(b.date, b.text);
+  if (!r.ok) { res.status(400).json({ error: r.error || 'Could not save that reply.' }); return; }
+  console.log('[EXTRAS] diary reply saved (' + r.reply.text.length + ' chars)');
+  res.json({ ok: true, reply: r.reply });
+});
+
+// --- Extras: "Read with me" (one local document + bookmark; Study tab) ---------
+app.get('/api/reading', (_req, res) => {
+  res.json({ reading: extras.loadReading() });
+});
+
+app.post('/api/reading', (req, res) => {
+  const r = extras.saveReading(req.body || {});
+  if (!r.ok) { res.status(400).json({ error: r.error || 'Could not save the reading state.' }); return; }
+  console.log('[EXTRAS] reading state saved (' + r.reading.chunkCount + ' chunk(s), at ' + r.reading.chunkIndex + ')');
+  res.json({ ok: true, reading: r.reading });
+});
+
+// --- Hangout (local VR / Cardboard room viewer) --------------------------------
+// Hangout v1 is LOOPBACK-ONLY by construction: the phone reaches it over a USB
+// cable through `adb reverse tcp:3001 tcp:3001` (localhost is a secure context
+// for gyro/mic, no certificate prompt, and nothing is exposed on the LAN).
+// The remote auth guard above already answers 401 to non-loopback callers with
+// no token; the loopback check below makes sure even a token-holding LAN client
+// cannot pull the Hangout page or assets until a browser auth tier is designed.
+// Static files only: exact folders, GET/HEAD, no dotfiles, no listing/traversal.
+const HANGOUT_DIR = path.join(__dirname, '..', 'src', 'hangout');
+const HANGOUT_LIB_DIR = path.join(__dirname, '..', 'assets', 'avatar', 'lib');
+const HANGOUT_ROOMS_DIR = path.join(__dirname, '..', 'assets', 'hangout', 'rooms');
+const HANGOUT_CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+function reqIsLoopback(req) {
+  const raw = (req.socket && req.socket.remoteAddress) || req.ip || '';
+  const ip = String(raw).replace(/^::ffff:/, '');
+  return ip === '127.0.0.1' || ip === '::1';
+}
+function hangoutLoopbackOnly(req, res, next) {
+  if (!reqIsLoopback(req)) { res.status(404).json({ error: 'not found' }); return; }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.status(405).json({ error: 'method not allowed' }); return; }
+  next();
+}
+function setHangoutHeaders(res) {
+  res.setHeader('Content-Security-Policy', HANGOUT_CSP);
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+}
+app.use('/hangout/lib', hangoutLoopbackOnly, express.static(HANGOUT_LIB_DIR, {
+  index: false, dotfiles: 'deny', fallthrough: false, redirect: false,
+  setHeaders: setHangoutHeaders,
+}));
+app.use('/hangout/rooms', hangoutLoopbackOnly, express.static(HANGOUT_ROOMS_DIR, {
+  index: false, dotfiles: 'deny', fallthrough: false, redirect: false,
+  setHeaders: (res) => { res.setHeader('Cross-Origin-Resource-Policy', 'same-origin'); },
+}));
+app.use('/hangout', hangoutLoopbackOnly, express.static(HANGOUT_DIR, {
+  index: 'index.html', dotfiles: 'deny', fallthrough: false, redirect: true,
+  setHeaders: setHangoutHeaders,
+}));
 
 // --- JSON error middleware ----------------------------------------------------
 // Express's built-in errors (413 body-too-large, malformed JSON) return HTML;

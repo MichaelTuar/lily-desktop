@@ -35,7 +35,7 @@ Capcom.)
 **The 15-second version:** local-first architecture, tested security, and an encrypted phone link — all running on hardware you own.
 
 - **Local-first by design:** a sandboxed Electron UI (no Node in the renderer, locked-down `app://` shell) talking to a loopback-only Node backend (`127.0.0.1:3001`) that handles Ollama chat, local TTS/STT and memory. No cloud, no accounts, no telemetry.
-- **Security that's tested, not just claimed:** a 78-check automated suite (`npm test`), an OWASP Top 10:2025 self-review, fail-closed TLS pinning (no public CA trusted), and **0 `npm audit` vulnerabilities** across 91 packages at publish time.
+- **Security that's tested, not just claimed:** a 96-check automated suite (`npm test`), an OWASP Top 10:2025 self-review, fail-closed TLS pinning (no public CA trusted), and **0 `npm audit` vulnerabilities** across 91 packages at publish time.
 - **Encrypted phone link:** HTTPS-only on port 3443 over home Wi-Fi or an optional WireGuard tunnel (double-encrypted), with a universal Android APK that carries **no token, certificate or PC address** — first-run pairing pins the user's own PC certificate at runtime.
 
 ## Architecture
@@ -77,7 +77,7 @@ code path to do it.
 The security work is documented like the rest of the project — decisions, evidence,
 and what was *not* tested:
 
-- **Run the proof yourself:** `npm test` runs **78 checks** against a disposable backend
+- **Run the proof yourself:** `npm test` runs **96 checks** against a disposable backend
   (free port, fresh random token per run, temp data files, mock Ollama — your real
   backend, data, and logs are never touched). `npm run test:security:quick` skips the 5
   giant-upload checks for a fast pass (73 checks). `npm audit` reports **0
@@ -136,6 +136,15 @@ provide Lily: useful for asking questions, brainstorming, or getting help with d
 **Voice**
 - Two offline TTS engines: GPU-accelerated **Chatterbox Turbo** (preferred by the Android app when
   installed) and **PocketTTS** (built-in CPU fallback — also the Android app's automatic fallback)
+- **Voice engine: Off** — pick it in the gear settings (Voice engine) to run Lily as a text-only
+  companion: no TTS worker is started or kept alive (PocketTTS / Chatterbox Turbo / Nano all stay
+  off), running TTS workers are stopped so their GPU/CPU memory is freed, and giggle audio is
+  skipped too. Setup still installs the engines; this is just the switch. Pick an engine again
+  whenever you want her to talk.
+- Optional desktop test engine **Chatterbox Nano** (110M, lighter/faster, voice match drifts more):
+  it appears as installed only when the local `chatterbox` package includes upstream `nano` support
+  (the plain PyPI 0.1.7 install does not, so a fresh PC shows it as not installed until the setup
+  script is updated for it)
 - **Voice cloning from any reference clip** — drop a voice clip (WAV/MP3) into `voices/`
   and she speaks with it, with loudness matching and instant engine fallback
 - Local speech-to-text (faster-whisper) with push-to-talk
@@ -164,6 +173,19 @@ provide Lily: useful for asking questions, brainstorming, or getting help with d
   Developer note: when you're out in public or on cellular data, Lily can be paired with
   WireGuard, so your data is encrypted whether on Wi-Fi or data — nothing can be read in
   transit between your phone and your back-end PC.
+
+**Lily's extras — the ✨ button right under the gear in her chat header** (one panel, six tabs; nothing new in the right-click menu):
+- **Sticky notes + recall:** a translucent notes layer above the chat shows your Remind-Me notes, open loops ("interview Tuesday") and gentle notes from Lily — check one off (counted for the evening check-in, which recalls what got done) or dismiss it. Morning/evening routines are once-a-day, skippable check-ins with no guilt mechanics.
+- **Rain on the window:** procedural desk ambience synthesized live with WebAudio (rain on glass, lamp crackle, room hum, café murmur) — no audio files, no downloads — with per-layer mixing, a volume slider, and an optional automatic "Focus rain" that follows Focus Mode.
+- **Desk Drawer (a free catalogue, not a shop):** toggle simple props for Lily's window — desk lamp (click it to cycle the Lighting presets), coffee mug (steams when you send a message), plant (grows slowly over ~8 weeks), polaroid, books, seashell. Minimal default: lamp + mug.
+- **Mochi & Lumi roommates:** the two bundled pet VRMs can live in her window — Mochi curls up by the lamp, Lumi drifts near her shoulder; tap either for a little hop, and they react when she talks. (Lily picking them up / setting them down is a someday idea.)
+- **Study with me + Read with me:** Parallel Play settles Lily into a working pose while Focus Mode runs; Read with me loads a PDF/txt/article, reads it aloud in her voice chunk by chunk with play/pause, previous/next, a 0.75–1.5× speed slider and a bookmark that resumes where you stopped, plus "Chat about this".
+- **Sketchbook doodles + doodle reply bar:** hand-drawn doodles generated procedurally as inline SVG (rain, heart, kitty, coffee, "us", star, moon, flower, book, sleepy cloud, sun, leaf, tea) — no image model, no GPU, no stored images. Send one from the ✎ picker beside `+`, and Lily can doodle back when a reply calls for it (allowlisted ids only).
+- **Keepsakes:** Question Jar (one small question a day, saved), reply to her diary (write back in the margin; she references replies on diary-flavoured turns) and **"Our Year with Lily"** — a private offline HTML keepsake written to `data/our-year-YYYY.html` (memories, diary highlights + replies, jar answers, doodles, little wins, study time), HTML-escaped, zero scripts, zero external URLs.
+- **Message timestamps** in desktop chat (restored history included).
+- **Honesty rule** in the persona starter text and both Modelfiles (be honest when unsure; gently correct a false premise instead of playing along) plus a false-premise example. Existing installs can paste the new rule into their persona and rebuild with `ollama create lily-g4b -f Modelfile.lily-g4b`.
+
+**Lily Hangout (early local preview):** a 360° room viewer served loopback-only by the backend at `/hangout` for a phone in a Cardboard headset over USB (`adb reverse tcp:3001 tcp:3001`). PC serves static files, phone renders: five WebP rooms, gyro + drag look, Cardboard stereo split, fullscreen, and per-room procedural ambience — strict CSP, vendored Three.js, no CDN, no telemetry. The 3D Lily avatar, voice and controller input come in later milestones.
 
 **Starter pack included:** the repo ships owner-made starter assets so a fresh clone is not empty-handed — avatars **`Lily.vrm`** (the primary desktop + phone model), **`Noah.vrm`**, and the two pet models **`MochiPet.vrm`** + **`LumiPet.vrm`** in `assets\avatars\`, plus two VoiceBox-made voices in `voices\`: **`lily cozy gentle and encouraging.wav`** (the phone's default voice) and **`Noah.wav`**.
 Other avatars and voice clips are personal and stay gitignored. On first run you can drop in your own too (see Install — do these in order).
@@ -201,13 +223,13 @@ downloads the base GGUF), creates your private phone pairing token, installs the
 voice packages, sets up speech-to-text (faster-whisper packages + the ~140 MB Whisper
 `base.en` model, downloaded separately because GitHub rejects files over 100 MB), offers
 the optional GPU voice engine (Chatterbox Turbo, a several-GB one-time download), and
-runs the 78-check security self-test. It asks for Administrator (UAC) only if you choose
+runs the 96-check security self-test. It asks for Administrator (UAC) only if you choose
 the optional HTTPS phone step. It is a guided installer, not a silent one — every step is
 printed in plain English, and re-running it is safe (finished steps are kept or skipped).
 The large model files are gitignored and downloaded by setup, never stored in the repo.
 
 ### 2. Start Lily on the PC
-Double-click **`Start Lily.bat`** (it runs `start-lily.ps1` for you). It starts the backend and opens Lily
+Double-click **`Start Lily.bat`** (it runs `scripts\start-lily.ps1` for you). It starts the backend and opens Lily
 (your VRM + chat box). On first run, pick your avatar/model/voice from the right-click
 menu. If you also want Lily on your phone, use **`Start Lily Phone.bat`** instead — it opens
 the same desktop app plus the encrypted phone door.
@@ -258,21 +280,22 @@ ollama create lily-g4b -f Modelfile.lily-g4b
 npm install
 ```
 
-Then double-click **`Start Lily.bat`** in your "lily-desktop" folder (it runs `start-lily.ps1` for you with the right PowerShell flags). It spawns the local backend on 127.0.0.1 AND opens the Lily desktop app (your VRM + chatbox) in one go. If the backend is already running and you only want the app window, open CMD in your "lily-desktop" folder and type `npm start`.
+Then double-click **`Start Lily.bat`** in your "lily-desktop" folder (it runs `scripts\start-lily.ps1` for you with the right PowerShell flags). It spawns the local backend on 127.0.0.1 AND opens the Lily desktop app (your VRM + chatbox) in one go. If the backend is already running and you only want the app window, open CMD in your "lily-desktop" folder and type `npm start`.
 
 Prefer the terminal? Run the scripts through PowerShell with the same flags the `.bat`
-files use: `powershell -NoProfile -ExecutionPolicy Bypass -File .\start-lily.ps1` (or
-`.\stop-lily.ps1`, `.\start-lily-phone.ps1`, `.\erase-lily-memories.ps1`).
+files use: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-lily.ps1` (or
+`.\scripts\stop-lily.ps1`, `.\scripts\start-lily-phone.ps1`, `.\scripts\erase-lily-memories.ps1`).
 
-**Launchers in the folder:** double-click **`Start Lily.bat`** (desktop only) or
-**`Start Lily Phone.bat`** (desktop + phone mode) to start, **`Stop Lily.bat`** to shut
-everything down safely, and **`Erase Lily's Memories.bat`** for a clean slate. The `.bat`
-files are the shipped launchers; each is a thin wrapper around its `.ps1` script. (Local
-`.lnk` shortcuts are not part of the download — use the `.bat` files.)
+**Launchers in the folder:** the project root keeps only the `.bat` files you double-click —
+**`setup-lily.bat`**, **`Start Lily.bat`** (desktop only), **`Start Lily Phone.bat`** (desktop +
+phone mode), **`Stop Lily.bat`** (shut everything down safely), **`Erase Lily's Memories.bat`**
+(clean slate), and **`wireguard-setup.bat`**. Each `.bat` is a thin wrapper around its PowerShell
+script, and every `.ps1` lives in `scripts\` (no duplicate PowerShell files sit in the root).
+(Local `.lnk` shortcuts are not part of the download — use the `.bat` files.)
 
 On first run: pick your VRM avatar and model from the right-click menu, drop a voice
 clip into `voices/`, and pick it from the voice menu. **`Stop Lily.bat`** (or
-`powershell -NoProfile -ExecutionPolicy Bypass -File .\stop-lily.ps1`)
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop-lily.ps1`)
 tears everything down cleanly — or close everything manually, your choice.
 
 **Voice timing on a 6 GB GPU:** Ollama (the LLM) and Chatterbox (the voice) share the
@@ -280,7 +303,7 @@ same GPU. If a reply takes a while, a voice request can occasionally time out wh
 Ollama still holds the VRAM — wait a few seconds and try again, close other GPU-heavy
 apps, or use a smaller model. The fallback voice engine (PocketTTS) needs no GPU.
 
-To close Lily for the day: in your "lily-desktop" folder, double-click **`Stop Lily.bat`** (it runs `stop-lily.ps1`) to shut the backend down safely.
+To close Lily for the day: in your "lily-desktop" folder, double-click **`Stop Lily.bat`** (it runs `scripts\stop-lily.ps1`) to shut the backend down safely.
 
 **Full step-by-step (install, setup, daily use, troubleshooting): see [`INSTALL.md`](INSTALL.md).**
 
@@ -298,7 +321,7 @@ The phone link is **HTTPS only** (decision D19):
 
 - **Plain HTTP binds `127.0.0.1:3001` only** — the desktop and local scripts. It never
   touches the network, with or without a token.
-- **Phone mode** (`Start Lily Phone.bat` / `start-lily-phone.ps1`) also opens **HTTPS on
+- **Phone mode** (`Start Lily Phone.bat` / `scripts\start-lily-phone.ps1`) also opens **HTTPS on
   port 3443** with a self-signed certificate that only your phone trusts. The pairing
   token still gates every non-loopback request.
 - Three doors, all encrypted: **Docked USB** (phone plugged into the PC with USB tethering
@@ -384,7 +407,7 @@ writes the PC + phone configs and a Home / Away QR code page into the gitignored
 tunnel service (`WireGuardTunnel$lily-pc`) plus Private-profile firewall rules (UDP 51820
 scoped to `wireguard.exe`; TCP 3443) through one UAC prompt. If an old `lily-pc` tunnel from
 another folder exists, it asks (default Yes) to switch that tunnel to the new setup, then
-verifies the running tunnel matches the keys in `tunnel/wireguard/`. `start-lily-phone.ps1`
+verifies the running tunnel matches the keys in `tunnel/wireguard/`. `scripts\start-lily-phone.ps1`
 repeats that tunnel check at launch and points you back to the helper if anything is out of
 sync. Scan the QR codes in the phone
 app: **Lily Home** works on your home Wi-Fi with no router changes; **Lily Away** works on

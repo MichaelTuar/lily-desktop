@@ -121,9 +121,36 @@ function defaultSettings() {
     // Her lighting / brightness (the desktop twin of the phone's "Lighting"
     // slider): a multiplier on the scene lights. 1.0 = the original studio
     // look, range 0.2..1.5. Chosen from the right-click/tray Lighting submenu
-    // and remembered across restarts.
+    // (or by clicking the desk lamp in her window) and remembered across restarts.
     lightScale: 1.0,
+    // Extras panel prefs (the ✨ button in chat): Desk Drawer props, Mochi &
+    // Lumi roommates, and Parallel Play. Kept here (not in the right-click
+    // menu) and pushed to the avatar window as 'desk' commands.
+    extras: {
+      deskProps: ['lamp', 'mug'],
+      pets: { mochi: false, lumi: false },
+      parallelPlay: true,
+    },
+    // First launch (epoch ms) - the desk plant grows slowly over ~8 weeks from it.
+    firstRunAt: null,
   };
+}
+
+// Desk Drawer catalogue: the only prop ids the avatar window knows how to draw.
+// Free catalogue, no currency, no RNG, no paid anything.
+const DESK_PROPS = ['lamp', 'mug', 'plant', 'frame', 'books', 'shell'];
+
+function normalizeExtras(raw) {
+  const base = { deskProps: ['lamp', 'mug'], pets: { mochi: false, lumi: false }, parallelPlay: true };
+  if (!raw || typeof raw !== 'object') return base;
+  if (Array.isArray(raw.deskProps)) {
+    base.deskProps = Array.from(new Set(raw.deskProps.filter((p) => DESK_PROPS.includes(p))));
+  }
+  if (raw.pets && typeof raw.pets === 'object') {
+    base.pets = { mochi: !!raw.pets.mochi, lumi: !!raw.pets.lumi };
+  }
+  if (typeof raw.parallelPlay === 'boolean') base.parallelPlay = raw.parallelPlay;
+  return base;
 }
 
 function loadSettings() {
@@ -154,6 +181,8 @@ function loadSettings() {
       base.lightScale = Number.isFinite(ls) ? Math.min(1.5, Math.max(0.2, ls)) : 1.0;
       base.spontaneous = raw.spontaneous !== false;
       base.vrm = typeof raw.vrm === 'string' && raw.vrm ? raw.vrm : 'Lily.vrm';
+      base.extras = normalizeExtras(raw.extras);
+      base.firstRunAt = Number.isFinite(Number(raw.firstRunAt)) && Number(raw.firstRunAt) > 0 ? Number(raw.firstRunAt) : null;
       // Preserve extra keys the whitelist above does not know about
       // (focusMode, freeSpirit, studyNote, focusMin, breakMin, and anything
       // added later). Silently dropping them used to lose persisted settings
@@ -185,6 +214,11 @@ ensureDataDir();
 try { fs.mkdirSync(VOICES_DIR, { recursive: true }); } catch (e) {}
 try { fs.writeFileSync(LOG_FILE, ''); } catch (e) {}
 const settings = loadSettings();
+if (!settings.firstRunAt) {
+  // First launch on this PC: start the desk plant's slow clock now and persist it.
+  settings.firstRunAt = Date.now();
+  saveSettings();
+}
 
 // ---------------------------------------------------------------------------
 // State
@@ -481,6 +515,56 @@ function setLightScale(value) {
   sendCommand({ type: 'light-scale', value: clamped });
   rebuildTrayMenu();
   log('lighting -> ' + clamped);
+}
+
+// Clicking the desk lamp in the avatar window cycles the same lighting presets
+// the Lighting menu offers (Dim -> Cozy -> Normal -> Bright -> Very Bright).
+function cycleLampLighting() {
+  const cur = Number.isFinite(Number(settings.lightScale)) ? Number(settings.lightScale) : 1.0;
+  let best = 0;
+  let bestDiff = Infinity;
+  for (let i = 0; i < LIGHT_OPTIONS.length; i++) {
+    const d = Math.abs(LIGHT_OPTIONS[i].value - cur);
+    if (d < bestDiff) { bestDiff = d; best = i; }
+  }
+  const next = LIGHT_OPTIONS[(best + 1) % LIGHT_OPTIONS.length];
+  setLightScale(next.value);
+  log('desk lamp -> ' + next.label);
+}
+
+// The desk plant grows slowly over weeks: 0.62 at day 0 to 1.18 at ~8 weeks.
+function plantScale() {
+  const start = Number(settings.firstRunAt) || Date.now();
+  const days = Math.max(0, (Date.now() - start) / 86400000);
+  return Math.min(1.18, 0.62 + Math.min(1, days / 56) * 0.56);
+}
+
+// Push the Desk Drawer + roommates + parallel-play config to the avatar window.
+function pushDeskConfig() {
+  sendCommand({
+    type: 'desk',
+    config: {
+      props: settings.extras.deskProps.slice(),
+      pets: { ...settings.extras.pets },
+      plantScale: plantScale(),
+      parallelPlay: settings.extras.parallelPlay !== false,
+    },
+  });
+}
+
+// Parallel Play: while Focus Mode is running she settles into a working pose
+// (and comes back to standing when it ends). Only touches the pose when the
+// user has Parallel Play on and isn't in Free Spirit mode.
+let parallelPoseApplied = false;
+function applyParallelPlayPose(on) {
+  if (on) {
+    if (settings.extras.parallelPlay === false || freeSpiritOn) return;
+    sendCommand({ type: 'pose', value: 'journaling' });
+    parallelPoseApplied = true;
+  } else if (parallelPoseApplied) {
+    parallelPoseApplied = false;
+    if (!freeSpiritOn) sendCommand({ type: 'pose', value: 'stand' });
+  }
 }
 
 function lightingSubmenu() {
@@ -1051,12 +1135,17 @@ function moodSettle() {
 // here so the avatar window can fetch a giggle sample in the right voice (and
 // stay silent when muted). Laugh words in a chat message ask for a giggle too.
 // ---------------------------------------------------------------------------
-let chatVoiceState = { voice: '', muted: false };
+let chatVoiceState = { voice: '', muted: false, engine: '' };
 let lastChatGiggleAt = 0;
 const CHAT_GIGGLE_COOLDOWN_MS = 12000; // no giggle storms from rapid laughs
 
 function pushVoiceStateToPet() {
-  sendCommand({ type: 'voice-state', voice: chatVoiceState.voice, muted: chatVoiceState.muted });
+  sendCommand({
+    type: 'voice-state',
+    voice: chatVoiceState.voice,
+    muted: chatVoiceState.muted,
+    engine: chatVoiceState.engine,
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -1167,6 +1256,7 @@ function startFocusPhase() {
   studyPhase = 'focus';
   studyEndsAt = Date.now() + studyFocusMin() * 60000;
   armFocusTimer();
+  applyParallelPlayPose(true); // Parallel Play: working pose while the timer runs
   pushStudyState();
 }
 
@@ -1178,6 +1268,7 @@ function onFocusEnd() {
   if ((info.streak || 0) >= 2) line += ' That is ' + info.streak + ' days in a row.';
   announceStudy(line);
   reactMood('happy'); // temporary expression; settles back on its own
+  applyParallelPlayPose(false);
   studyPhase = 'break';
   studyEndsAt = Date.now() + studyBreakMin() * 60000;
   armBreakTimer();
@@ -1212,7 +1303,7 @@ function resumeStudy() {
   studyPhase = studyPausedFrom;
   studyEndsAt = Date.now() + remain;
   studyRemainMs = 0;
-  if (studyPhase === 'focus') armFocusTimer(); else armBreakTimer();
+  if (studyPhase === 'focus') { armFocusTimer(); applyParallelPlayPose(true); } else armBreakTimer();
   pushStudyState();
 }
 
@@ -1249,6 +1340,7 @@ function setFocusMode(on) {
     studyPhase = 'idle';
     studyEndsAt = 0;
     studyRemainMs = 0;
+    applyParallelPlayPose(false);
   }
   pushStudyState();
   try { rebuildTrayMenu(); } catch (e) {}
@@ -1794,6 +1886,8 @@ function registerIpc() {
     sendCommand({ type: 'light-scale', value: settings.lightScale });
     // Give the avatar window the current voice/mute state (giggle SFX).
     pushVoiceStateToPet();
+    // Desk Drawer props + Mochi/Lumi roommates + parallel-play state.
+    pushDeskConfig();
     checkGreetingReady();
     listModels().then((models) => sendCommand({ type: 'models', paths: models }))
       .catch((err) => log('listModels (on ready) failed: ' + (err && err.message)));
@@ -1926,6 +2020,7 @@ function registerIpc() {
       // breathe" guard) and her current model (assistant replies carry it), so
       // follow-ups/musings are generated in the voice actually in use.
       lastChatActivityAt = Date.now();
+      if (role === 'user') sendCommand({ type: 'steam' }); // desk mug steams when you send a message
       if (role === 'assistant' && e.model) lastChatModel = String(e.model);
       const line = JSON.stringify({
         ts: new Date().toISOString(),
@@ -1955,7 +2050,7 @@ function registerIpc() {
         try {
           const e = JSON.parse(line);
           if (e && (e.role === 'user' || e.role === 'assistant') && typeof e.text === 'string' && e.text.trim()) {
-            out.push({ role: e.role, text: e.text, files: Array.isArray(e.files) ? e.files : [] });
+            out.push({ role: e.role, text: e.text, files: Array.isArray(e.files) ? e.files : [], ts: typeof e.ts === 'string' ? e.ts : '' });
           }
         } catch (e2) { /* skip corrupt lines */ }
       }
@@ -1971,11 +2066,62 @@ function registerIpc() {
   // avatar window (giggle SFX needs the selected voice and respects mute).
   ipcMain.on('chat:voice-state', (_event, payload) => {
     const p = payload || {};
-    chatVoiceState = { voice: String(p.voice || ''), muted: !!p.muted };
+    chatVoiceState = { voice: String(p.voice || ''), muted: !!p.muted, engine: String(p.engine || '') };
     pushVoiceStateToPet();
   });
+  // ---- Extras panel prefs (chat ✨ button): Desk Drawer, roommates, parallel play ----
+  ipcMain.handle('extras:get-prefs', async () => ({
+    deskProps: settings.extras.deskProps.slice(),
+    pets: { ...settings.extras.pets },
+    parallelPlay: settings.extras.parallelPlay !== false,
+  }));
+  ipcMain.handle('extras:set-prefs', async (_event, payload) => {
+    const next = normalizeExtras(payload && typeof payload === 'object' ? payload : {});
+    settings.extras = next;
+    saveSettings();
+    pushDeskConfig();
+    // Mid-focus toggle: turning Parallel Play on/off while the timer runs
+    // should take effect right away; on a fresh focus phase startFocusPhase
+    // applies the pose itself.
+    if (studyPhase === 'focus' && focusModeOn) {
+      if (next.parallelPlay === false) applyParallelPlayPose(false);
+      else if (!parallelPoseApplied) applyParallelPlayPose(true);
+    }
+    log('extras prefs saved (desk props: ' + next.deskProps.length + ', pets: '
+      + (next.pets.mochi ? 'mochi ' : '') + (next.pets.lumi ? 'lumi ' : '') + ', parallel play: ' + (next.parallelPlay ? 'on' : 'off') + ')');
+    return {
+      ok: true,
+      prefs: { deskProps: next.deskProps.slice(), pets: { ...next.pets }, parallelPlay: next.parallelPlay },
+    };
+  });
+
+  // Clicking the desk lamp in the avatar window (or a pet) -> small main-side action.
+  ipcMain.on('pet:desk-action', (_event, action) => {
+    const a = String(action || '');
+    if (a === 'lamp-cycle') cycleLampLighting();
+  });
+
+  // "Our Year with Lily": build the private offline HTML keepsake in data/ and
+  // open it in the default viewer (same pattern as Open Diary).
+  ipcMain.handle('keepsake:year', async () => {
+    try {
+      const { buildYearKeepsake } = require('./year-keepsake');
+      const r = buildYearKeepsake({ dataDir: DATA_DIR, year: new Date().getFullYear() });
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(r.file, r.html, 'utf8');
+      Promise.resolve(shell.openPath(r.file)).catch((err) => log('open keepsake failed: ' + err));
+      log('year keepsake written (' + r.html.length + ' chars, ' + r.name + ')');
+      return { ok: true, name: r.name };
+    } catch (e) {
+      log('year keepsake failed: ' + (e && e.message));
+      return { ok: false, error: (e && e.message) || 'Could not build the keepsake.' };
+    }
+  });
+
   // Laugh words in a chat message -> ask the avatar window for a giggle.
+  // Skipped when the voice engine is Off (giggles would load Chatterbox).
   ipcMain.on('chat:giggle', () => {
+    if (chatVoiceState.muted || chatVoiceState.engine === 'off') return;
     const now = Date.now();
     if (now - lastChatGiggleAt < CHAT_GIGGLE_COOLDOWN_MS) return;
     lastChatGiggleAt = now;

@@ -34,6 +34,12 @@ Do these once, in order. PowerShell = the blue terminal app on Windows.
 > runs the security self-test. If you want the phone app, answer **Yes** to the phone
 > step too (it makes the HTTPS certificate and asks Windows for permission to add one
 > firewall rule). Re-running it is safe — finished steps are kept or skipped.
+>
+> **Antivirus note:** Norton (and similar tools) sometimes flag `scripts\setup-chatterbox.ps1`
+> or `scripts\setup-stt.ps1`, because they download and install Python packages (PyTorch etc.).
+> They are plain, readable scripts that only run `pip` against python.org / pytorch.org / PyPI.
+> If one gets quarantined: restore it or allow that one file (or the project folder) — only if
+> you trust where the folder came from. Do not disable your antivirus.
 > You do **not** need to run it as Administrator; Windows only asks (UAC) for that one
 > firewall rule. Antivirus note: some scanners (e.g. Norton) flag scripts that start
 > background programs or write logs — only if you trust where you got this folder, add
@@ -94,7 +100,7 @@ You now have a local AI with Lily's personality baked in. Nothing leaves your PC
 ## Starting & stopping her
 
 **To start:** double-click **`Start Lily.bat`** (or run
-`powershell -NoProfile -ExecutionPolicy Bypass -File .\start-lily.ps1` in a terminal).
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-lily.ps1` in a terminal).
 It checks that Ollama is running, starts her backend, and opens the app.
 A backend window opens — **leave it open** while you're using Lily.
 
@@ -105,20 +111,23 @@ That's the whole daily routine. One double-click on, one double-click off.
 
 | Double-click | What it does | Runs |
 |---|---|---|
-| `Start Lily.bat` | Desktop only: starts the backend (HTTP 127.0.0.1:3001) + opens the app | `start-lily.ps1` |
-| `Start Lily Phone.bat` | Phone mode: same backend + HTTPS phone door on 3443 + Docked USB helper + opens the app | `start-lily-phone.ps1` |
-| `Stop Lily.bat` | Closes the app, backend window, stray workers and frees VRAM | `stop-lily.ps1` |
-| `Erase Lily's Memories.bat` | Asks for a typed YES, stops Lily, then wipes memories / chat / diary / logs only | `erase-lily-memories.ps1` |
+| `setup-lily.bat` | One-time guided setup (Node, Ollama, persona model, Python pieces, self-test, optional phone cert) | `scripts\setup-*.ps1` helpers |
+| `Start Lily.bat` | Desktop only: starts the backend (HTTP 127.0.0.1:3001) + opens the app | `scripts\start-lily.ps1` |
+| `Start Lily Phone.bat` | Phone mode: same backend + HTTPS phone door on 3443 + Docked USB helper + opens the app | `scripts\start-lily-phone.ps1` |
+| `Stop Lily.bat` | Closes the app, backend window, stray workers and frees VRAM | `scripts\stop-lily.ps1` |
+| `Erase Lily's Memories.bat` | Asks for a typed YES, stops Lily, then wipes memories / chat / diary / logs only | `scripts\erase-lily-memories.ps1` |
+| `wireguard-setup.bat` | Optional green-light WireGuard tunnel + QR codes | `scripts\wireguard-setup.ps1` |
 
-The `.bat` files are the shipped launchers (each runs its `.ps1` script with
-`-ExecutionPolicy Bypass`). Local `.lnk` shortcuts (if present) are just conveniences on
-the author's machine — they are not in the download. In a terminal, run any script as
-`powershell -NoProfile -ExecutionPolicy Bypass -File .\<script>.ps1`.
+The project root keeps **only the `.bat` files** you double-click — every PowerShell script
+lives in `scripts\`. Each `.bat` is the shipped launcher (it runs its `.ps1` script in
+`scripts\` with `-ExecutionPolicy Bypass`). Local `.lnk` shortcuts (if present) are just
+conveniences on the author's machine — they are not in the download. In a terminal, run any
+script as `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\<script>.ps1`.
 
 **Phone mode (optional):** the normal `Start Lily.bat` launcher is desktop-only — plain HTTP
 on `127.0.0.1:3001`, nothing exposed to your network. To use Lily on your phone as well
 (Lily Pocket), start with **`Start Lily Phone.bat`** (or
-`powershell -NoProfile -ExecutionPolicy Bypass -File .\start-lily-phone.ps1`) instead.
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-lily-phone.ps1`) instead.
 It opens the same backend plus an **HTTPS phone door on port 3443**, encrypted with a
 certificate only your phone trusts:
 
@@ -191,7 +200,7 @@ gitignored `tunnel\wireguard\` folder, opens that page in your browser, and offe
 install the PC tunnel service plus Private-profile firewall rules (TCP 3443 + UDP 51820)
 through one UAC prompt. If an old `lily-pc` tunnel from another folder exists, the helper
 asks (default Yes) to switch it to the new setup, and at the end it verifies the running PC
-tunnel matches the keys in `tunnel\wireguard\`. `start-lily-phone.ps1` checks the tunnel
+tunnel matches the keys in `tunnel\wireguard\`. `scripts\start-lily-phone.ps1` checks the tunnel
 again at launch. Scan the QR codes in the phone app: **Lily Home** works on your
 home Wi-Fi with no router changes; **Lily Away** works on cellular data after one router
 port-forward (UDP 51820 → your PC's home-network IP). Full walkthrough, router steps, and
@@ -248,7 +257,7 @@ Everything she creates stays in the `data\` folder (never uploaded anywhere):
 | `data\settings.json` | Your saved preferences |
 
 **Want a fresh start?** Double-click **`Erase Lily's Memories.bat`** (or run
-`powershell -NoProfile -ExecutionPolicy Bypass -File .\erase-lily-memories.ps1`; or just
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\erase-lily-memories.ps1`; or just
 delete `data\memory.json`). It asks for a typed YES and stops Lily first.
 She'll meet you anew — no grudges, no baggage.
 

@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('lilyDesktop', {
   shortcut: (action) => ipcRenderer.send('pet:shortcut', String(action)),
   // Custom size: Ctrl + wheel sends +1 (bigger) / -1 (smaller) steps.
   customScale: (direction) => ipcRenderer.send('pet:custom-scale', Number(direction) || 0),
+  // Desk props: clicking the lamp asks the main process to cycle Lighting.
+  deskAction: (action) => ipcRenderer.send('pet:desk-action', String(action)),
 
   // Last-picked VRM avatar (read once at startup so the saved model loads).
   getSavedVrm: () => ipcRenderer.sendSync('pet:get-saved-vrm') || '',

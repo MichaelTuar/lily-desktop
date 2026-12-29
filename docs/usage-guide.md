@@ -87,7 +87,7 @@ Wait until you see:
 Leave this window OPEN while you use Lily. Closing it (or pressing Ctrl+C) stops chat,
 Lily's spoken voice AND microphone transcription (text replies still work without
 it). This manual `node server.js` start is DESKTOP-ONLY: plain HTTP on 127.0.0.1:3001
-only. Phone mode is separate - use **`Start Lily Phone.bat`** (runs `start-lily-phone.ps1`),
+only. Phone mode is separate - use **`Start Lily Phone.bat`** (runs `scripts\start-lily-phone.ps1`),
 which also opens HTTPS on port 3443 (see README, decision D19).
 The first time Lily speaks, the backend starts the Python voice worker and
 loads the voice model (about 1-2 s). The first time you use the microphone, it
@@ -243,6 +243,13 @@ TTS ENGINES (WHICH ENGINE SPEAKS LILY'S REPLIES):
   Engines that are not installed yet show "(not installed)" in the list.
 - Select an engine and Lily will use it for speech (the choice is remembered).
   If the selected engine is not installed, speech falls back to PocketTTS.
+- **Off (no voice - frees memory):** pick "Off" at the top of the Voice engine
+  row to run Lily as a text-only companion. No TTS worker is started or kept
+  alive (PocketTTS / Chatterbox Turbo / Nano all stay off), any TTS worker that
+  was already running is stopped right away (its model leaves VRAM/RAM), and
+  giggle audio is skipped too. Setup still installs the engines - this is just
+  the switch. The reply mute toggle shows "Off" while the engine is Off; pick
+  PocketTTS or Chatterbox again whenever you want her to talk.
 - PocketTTS is the bundled engine (assets\voice-engine). Chatterbox Turbo is
   optional and needs its Python packages installed first:
   - Chatterbox Turbo: run setup-lily.bat and answer Yes to the GPU voice
@@ -298,7 +305,7 @@ HER MEMORY (and how she reacts to you):
   ones you stop mentioning fade away after about a month (bring them up
   again and they stick). She stores what matters and forgets the rest.
 - Clean slate button: double-click "Erase Lily's Memories.bat" (or run
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\erase-lily-memories.ps1). It asks for a typed YES, stops Lily first,
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\erase-lily-memories.ps1). It asks for a typed YES, stops Lily first,
   then deletes her memory files AND any log residue that could contain
   conversation fragments (data/memory.json, data/chat-history.jsonl,
   data/session.log, old data/backend.*.log) and NOTHING else - your
@@ -348,10 +355,114 @@ TALKING TO LILY (MICROPHONE):
 
 
 
+LILY'S EXTRAS - THE SPARKLE BUTTON UNDER THE GEAR (chat window)
+----------------------------------------------------------------
+Everything new lives in the chat window, NOT in Lily's right-click menu. In the
+chat header the gear (settings) has a new squiggle/star button right under it
+("Lily's extras - notes, rain, desk, study, doodles, keepsakes"). Click it to open
+a panel with six tabs:
+
+  NOTES     Sticky notes layer + daily routines.
+            - "Pin notes above the chat" shows a small translucent notes strip
+              above the messages: your Remind-Me clipboard notes, open loops
+              (things you said are coming up, e.g. "interview Tuesday") and
+              Lily's gentle notes.
+            - Each note has a check button (done - it leaves the list and is
+              counted for tonight's check-in) and an x (dismiss).
+            - Type a note and press Add to put it on the Remind-Me clipboard
+              (Lily can see it when you ask about your agenda).
+            - "Ask Lily for a gentle note" leaves a small kind line on the layer.
+            - Routines (once a day, skippable with "not now"): in the morning she
+              asks what one thing you want to get done today and reads your
+              notes/open loops; in the evening she asks how today treated you,
+              mentions what you got done and asks how an open loop went.
+  RAIN      "Rain on the window" - procedural ambience made live in the browser
+            (rain on glass, lamp crackle, room hum, cafe murmur). No audio files,
+            no downloads. Pick a preset or mix the four layers and volume
+            yourself. With "Focus rain" ticked it starts with Focus Mode and
+            stops when the timer session ends. The Hangout rooms have their own
+            per-room mix.
+  DESK      Desk Drawer (a free catalogue - there is no shop, no currency):
+            toggle props for Lily's window: desk lamp (click it in her window to
+            cycle Dim -> Cozy -> Normal -> Bright -> Very Bright), coffee mug
+            (steams when you send a message), plant (grows slowly over ~8 weeks),
+            polaroid, books, seashell. Default is just lamp + mug.
+            Roommates: Mochi (curls up by the lamp) and Lumi (drifts near her
+            shoulder) - the two bundled pet VRMs. Tap a pet in her window for a
+            little hop; they react when she speaks. (Picking them up is a
+            someday thing, not in this build.)
+            Also: "Show message timestamps" (small time under each chat bubble,
+            restored history included).
+  STUDY     Parallel play: while Focus Mode is running Lily settles into her
+            working pose (journaling) and stands back up when the focus block
+            ends (only if you aren't in Free Spirit mode).
+            Read with me: "Choose a document..." (PDF, txt, md, html, docx...)
+            -> she reads it aloud in your chosen voice, chunk by chunk.
+            Buttons: rewind chunk, play/pause, forward chunk; a speed slider
+            (0.75x - 1.5x); your place is bookmarked on this PC and resumes
+            next time. "Chat about this" sends the current excerpt to chat so
+            you can talk about it. "Unload" clears the book.
+  DOODLES   Lily's sketchbook: "New doodle" makes her doodle something small
+            (drawn live as an SVG shape - no images saved, no GPU). Click any
+            sketch to send it to chat as a sticker. In the chat input row the
+            pencil button beside + opens the doodle picker: click one to send it.
+            Lily can doodle back when a reply calls for it (her replies may carry
+            a tiny [DOODLE: id] tag which becomes a sticker).
+  KEEP      Keepsakes: Question Jar (one small question a day - write your
+            answer and press Save; old answers show below); Reply to her diary
+            (her daily diary lines are listed with a write-back box - she
+            remembers your margin replies when you talk about the diary); and
+            "Our Year with Lily" - builds a private, offline HTML keepsake in
+            data\our-year-YYYY.html (memories, diary lines + your replies, jar
+            answers, doodles, little wins, focus sessions) and opens it.
+
+Notes:
+- Notes / routines / sketchbook / keepsakes / reading need the backend running
+  (STEP 2), like the rest of chat. Desk props/roommates need the desktop app.
+- "Our Year" is desktop-only (it opens the file with your default viewer).
+- The notes layer never logs your note text: the backend log records counts only.
+- The honesty rule is now part of the persona starter text and both Modelfiles.
+  Existing installs: add the honesty sentences to your persona prompt (the
+  "Load example" button in the personality window has the new text), and rebuild
+  a Modelfile model with:  ollama create lily-g4b -f Modelfile.lily-g4b
+
+CHATTERBOX NANO (OPTIONAL, LOCAL TEST ENGINE)
+---------------------------------------------
+The voice engine dropdown (gear -> Voice engine) lists PocketTTS, Chatterbox
+Turbo, and - on this PC only right now - "Chatterbox Nano (110M)". Nano is the
+lighter/faster Chatterbox variant (same architecture, 110M instead of 350M).
+It loads faster and uses less VRAM, but its voice match drifts more than Turbo
+(it can even pick up an accent from your reference clip). Turbo stays the
+default-style voice; Nano is there to A/B for yourself.
+- It needs a chatterbox package that supports nano=True. The ResembleAI GitHub
+  master (still version 0.1.7) adds it; pip's 0.1.7 release does not yet, so
+  setup-chatterbox.ps1 / requirements still install the plain package and Nano
+  shows as "(not installed)" on a fresh PC until the installer is updated.
+- Do not re-run setup-chatterbox.ps1 on a PC where Nano is already working - it
+  would overwrite the patched package.
+- Nano is desktop-only for now; the phone app still uses Turbo/PocketTTS.
+
+LILY HANGOUT (LOCAL 360 ROOM VIEWER, EARLY)
+-------------------------------------------
+A local 360-degree room viewer for your phone + Cardboard headset, served by the
+backend at http://localhost:3001/hangout/ - loopback-only by design. Plug the
+phone in with USB debugging on, then run:
+   adb reverse tcp:3001 tcp:3001
+and open http://localhost:3001/hangout/ in the phone's browser (Chrome/Firefox).
+Pick from five rooms, look around with the gyroscope or by dragging, tap
+"Cardboard" for the side-by-side stereo split, "Ambience" for the room's
+procedural sound (rain on the balcony, lamp crackle in the living room...),
+and "Recenter"/fullscreen as needed. Nothing is exposed on Wi-Fi/LAN and the
+phone never talks to any CDN: the PC serves static files, the phone renders.
+The 3D Lily avatar, her voice and controller input come in later milestones.
+
+
+
 QUICK SUMMARY (WHAT TO TYPE AFTER A REBOOT)
 -------------------------------------------
 ONE-COMMAND OPTION (easiest): double-click "Start Lily.bat" in this folder,
-or run:  powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-lily.ps1"
+or run:  powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\start-lily.ps1"
+(The project root keeps only the double-click .bat launchers; every PowerShell script lives in scripts\.)
 It checks Ollama, starts the backend in its own window, WAITS until the
 backend is healthy, cleans up any stray Lily workers, skips anything already
 running (no duplicate instances), and only then launches Lily - in the right
@@ -426,7 +537,7 @@ IF SOMETHING DOES NOT WORK
   little louder/closer, and hold the push-to-talk key for the whole sentence.
 - To stop everything: right-click Lily and choose "Quit Lily", then press Ctrl+C in
   the proxy window (and in the "ollama serve" window if you started it yourself).
-  OR simply double-click "Stop Lily.bat" (or run powershell -NoProfile -ExecutionPolicy Bypass -File .\stop-lily.ps1) - it closes the
+  OR simply double-click "Stop Lily.bat" (or run powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop-lily.ps1) - it closes the
   app, the backend and its window, any leftover workers, and frees the Ollama
   models' VRAM immediately, all in the right order. Safe to run when nothing is
   running; it only touches Lily's own processes and port 3001.

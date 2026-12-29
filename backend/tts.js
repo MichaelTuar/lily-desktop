@@ -3,7 +3,8 @@
 // Local TTS service: talks to a Python engine over stdin/stdout (one JSON
 // request per line, one JSON response per line). Engines:
 //   - pockettts: the bundled PocketTTS worker (assets/voice-engine)
-//   - chatterbox: Chatterbox Turbo (pip package `chatterbox-tts`)
+//   - chatterbox: Chatterbox Turbo (350M, pip package `chatterbox-tts`)
+//   - chatterbox-nano: Chatterbox Nano (110M, same package, LILY_CHATTERBOX_NANO=1)
 // Custom voices are audio clips in the `voices/` folder (5-15 s of one speaker).
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -36,6 +37,23 @@ const TTS_ENGINE_DEFS = [
     id: 'chatterbox', name: 'Chatterbox Turbo', builtin: false, alwaysInstalled: false,
     script: TTS_CHATTERBOX, python: process.env.LILY_PYTHON_CHATTERBOX || venvPython(CHATTERBOX_VENV),
     importName: 'chatterbox',
+  },
+  {
+    id: 'chatterbox-nano', name: 'Chatterbox Nano (110M)', builtin: false, alwaysInstalled: false,
+    script: TTS_CHATTERBOX, python: process.env.LILY_PYTHON_CHATTERBOX || venvPython(CHATTERBOX_VENV),
+    importName: 'chatterbox',
+    extraEnv: { LILY_CHATTERBOX_NANO: '1' },
+    // Nano share's Turbo's class; verify (without importing torch) that the
+    // installed chatterbox package actually exposes nano support.
+    probeCode: [
+      "import importlib.util, pathlib, sys",
+      "spec = importlib.util.find_spec('chatterbox')",
+      "if not spec or not spec.submodule_search_locations: sys.exit(1)",
+      "base = pathlib.Path(list(spec.submodule_search_locations)[0])",
+      "p = base / 'tts_turbo.py'",
+      "ok = p.is_file() and 'NANO_REPO_ID' in p.read_text(encoding='utf-8', errors='ignore')",
+      "sys.exit(0 if ok else 1)",
+    ].join('\n'),
   },
 ];
 
@@ -87,7 +105,7 @@ function probeEngine(def) {
     try {
       child = spawn(def.python, [
         '-c',
-        "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('" + def.importName + "') else 1)",
+        def.probeCode || ("import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('" + def.importName + "') else 1)"),
       ], { cwd: ROOT, windowsHide: true, stdio: 'ignore' });
     } catch (e) {
       resolve(false);
@@ -128,21 +146,25 @@ async function listEngines() {
 
 // --- Generic JSON-line worker (one Python process per engine) --------------
 
-function workerEnv() {
-  return {
+function workerEnv(extraEnv) {
+  const env = {
     ...process.env,
     LILY_VOICES_DIR: VOICES_DIR,
     LILY_TTS_DIR: ENGINE_DIR,
     PYTHONIOENCODING: 'utf-8',
     PYTHONUTF8: '1',
   };
+  // Engine-specific switches (e.g. LILY_CHATTERBOX_NANO=1) are applied last so
+  // a stray value in the parent process can never poison another engine's worker.
+  for (const key of ['LILY_CHATTERBOX_NANO']) delete env[key];
+  return { ...env, ...(extraEnv || {}) };
 }
 
 class JsonLineWorker {
-  constructor({ script, python }) {
+  constructor({ script, python, extraEnv }) {
     this.script = script;
     this.python = python;
-    this.env = workerEnv();
+    this.env = workerEnv(extraEnv);
     this.child = null;
     this.pending = new Map();
     this.nextId = 1;
@@ -264,7 +286,7 @@ class TtsService {
     if (this.clients.has(id)) return this.clients.get(id);
     const def = TTS_ENGINE_DEFS.find((d) => d.id === id);
     if (!def) throw new Error('Unknown TTS engine: ' + id);
-    const client = new JsonLineWorker({ script: def.script, python: def.python });
+    const client = new JsonLineWorker({ script: def.script, python: def.python, extraEnv: def.extraEnv });
     this.clients.set(id, client);
     return client;
   }
@@ -299,6 +321,29 @@ class TtsService {
     if (!(await isEngineAvailable(id))) throw new Error('TTS engine "' + id + '" is not installed.');
     const client = this.getClient(id);
     return client.request('ping', {}, 300000);
+  }
+
+  // Stop a worker (or every worker when no id is given) so its model leaves
+  // VRAM/RAM. Used by the desktop's "Voice engine: Off" switch (no TTS runs at
+  // all - text-only chat). The next speak/warm simply starts a fresh worker.
+  // Returns the engine ids whose workers were actually running.
+  unload(engine) {
+    const stopped = [];
+    if (engine) {
+      const client = this.clients.get(engine);
+      if (client) {
+        try { client.shutdown(); } catch (e) {}
+        this.clients.delete(engine);
+        stopped.push(engine);
+      }
+    } else {
+      for (const [id, client] of this.clients) {
+        try { client.shutdown(); } catch (e) {}
+        stopped.push(id);
+      }
+      this.clients.clear();
+    }
+    return stopped;
   }
 
   shutdown() {

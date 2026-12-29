@@ -18,7 +18,13 @@ $ErrorActionPreference = 'Stop'
 $ruleName = 'Lily phone door (HTTPS 3443)'
 
 function Test-LilyRule {
-  & netsh advfirewall firewall show rule name="$ruleName" *> $null
+  # netsh writes "No rules match..." / errors to stderr on a fresh PC; with
+  # $ErrorActionPreference = 'Stop' + redirection Windows PowerShell 5.1 would
+  # turn that into a terminating NativeCommandError. Relax it for this call.
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { & netsh advfirewall firewall show rule name="$ruleName" *> $null }
+  finally { $ErrorActionPreference = $previous }
   return ($LASTEXITCODE -eq 0)
 }
 

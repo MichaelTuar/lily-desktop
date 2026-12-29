@@ -70,7 +70,12 @@ try {
     } else {
       Say "[..] Replacing the existing '$tunnelName' tunnel service with the new config..." Cyan
     }
-    & $wireGuardExe /uninstalltunnelservice $tunnelName 2>&1 | Out-Null
+    # wireguard.exe logs to stderr; with $ErrorActionPreference = 'Stop' +
+    # redirection Windows PowerShell 5.1 would abort on that output.
+    $previousEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $wireGuardExe /uninstalltunnelservice $tunnelName 2>&1 | Out-Null }
+    finally { $ErrorActionPreference = $previousEap }
     $gone = $false
     for ($i = 0; $i -lt 20; $i++) {
       Start-Sleep -Seconds 1
@@ -103,7 +108,10 @@ try {
 
   # --- 3. Install + start the tunnel service ----------------------------------
   Say "[..] Installing the PC tunnel service ($serviceName)..." Cyan
-  & $wireGuardExe /installtunnelservice $confFull 2>&1 | Out-Null
+  $previousEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { & $wireGuardExe /installtunnelservice $confFull 2>&1 | Out-Null }
+  finally { $ErrorActionPreference = $previousEap }
   $adapterName = $null
   $adapterIp = $null
   for ($i = 0; $i -lt 20; $i++) {

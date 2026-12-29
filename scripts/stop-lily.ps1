@@ -13,15 +13,16 @@
 #       ~5 minutes for the keep-alive to expire.
 #
 #  How to run:
-#    powershell -NoProfile -ExecutionPolicy Bypass -File "E:\Projects\lily-desktop\stop-lily.ps1"
-#    ...or double-click "Stop Lily.bat" in this folder.
+#    double-click "Stop Lily.bat" in the project folder (it runs this script), or:
+#    powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\stop-lily.ps1"
 #
 #  Safe to run repeatedly; does nothing when nothing is running. It only
 #  touches: electron processes from this project, the port-3001 listener,
 #  python workers referencing lily-desktop, and ollama models.
 # ============================================================================
 
-$root = if ($PSScriptRoot) { $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
+# This script lives in scripts\ - the project root is one folder up.
+$root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
 $electronRoot = Join-Path $root 'node_modules'
 
 Write-Host '=== Lily Desktop shutdown ===' -ForegroundColor Cyan
@@ -44,6 +45,16 @@ try {
   if ($conn) { $backendPid = $conn.OwningProcess }
 } catch { }
 if ($backendPid) {
+  # start-lily.ps1 starts the backend as `cmd.exe /k node server.js`, so the
+  # cmd window is the PARENT of the node process (it stays open with a prompt
+  # after node exits unless we close it too). Also catch a cmd child just in case.
+  $backendProc = Get-CimInstance Win32_Process -Filter "ProcessId=$backendPid" -ErrorAction SilentlyContinue
+  if ($backendProc -and $backendProc.ParentProcessId) {
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($backendProc.ParentProcessId)" -ErrorAction SilentlyContinue
+    if ($parent -and $parent.Name -ieq 'cmd.exe' -and $parent.CommandLine -match 'node(\.exe)?\s+server\.js') {
+      Stop-Process -Id $parent.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+  }
   $cmds = Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" |
     Where-Object { $_.ParentProcessId -eq $backendPid }
   foreach ($c in $cmds) { Stop-Process -Id $c.ProcessId -Force -ErrorAction SilentlyContinue }

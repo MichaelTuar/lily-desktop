@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0d1117">
+  <title>Lily · Hangout</title>
+  <link rel="stylesheet" href="/hangout/hangout.css">
+</head>
+<body>
+  <canvas id="stage" aria-label="Lily's cozy room — look around"></canvas>
+
+  <div id="loading" class="visible" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">Opening Lily's room…</p>
+    </div>
+  </div>
+
+  <header id="hud-top">
+    <div class="brand">Lily <span class="dot">·</span> <span class="sub">Hangout</span></div>
+    <div id="room-label" class="room-label">Cozy living room</div>
+  </header>
+
+  <div id="hud-hint" class="hud-hint hidden">Tap to show controls</div>
+
+  <footer id="hud-bottom">
+    <nav id="rooms" class="rooms" aria-label="Rooms"></nav>
+    <div class="controls">
+      <button id="btn-gyro" type="button" class="btn" title="Use the phone's gyroscope to look around">Gyro</button>
+      <button id="btn-recenter" type="button" class="btn" title="Recenter the view">Recenter</button>
+      <button id="btn-cardboard" type="button" class="btn" title="Split the view for a Cardboard headset">Cardboard</button>
+      <button id="btn-ambience" type="button" class="btn" title="Room ambience — rain, lamp crackle and room hum (synthesized live, no files)">Ambience</button>
+      <button id="btn-fullscreen" type="button" class="btn" title="Fullscreen">⛶</button>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/hangout/hangout.js"></script>
+</body>
+</html>

@@ -59,6 +59,12 @@ contextBridge.exposeInMainWorld('lilyChat', {
   openVoicesFolder: () => ipcRenderer.send('voice:open-folder'),
   // Read a file the user attached in the chat (bytes only, never a path).
   extractAttachment: (payload) => ipcRenderer.invoke('chat:extract-attachment', payload),
+  // ---- Lily's extras (✨ button): Desk Drawer / roommates / parallel-play prefs ----
+  // Only whitelisted ids/booleans are honoured on the main side.
+  getExtrasPrefs: () => ipcRenderer.invoke('extras:get-prefs'),
+  setExtrasPrefs: (prefs) => ipcRenderer.invoke('extras:set-prefs', prefs || {}),
+  // Build "Our Year with Lily" in data/ and open it (private, offline HTML).
+  makeYearKeepsake: () => ipcRenderer.invoke('keepsake:year'),
   log: (message) => ipcRenderer.send('chat:log', String(message)),
   onSendText: (fn) => {
     const listener = (_event, text) => { try { fn(text); } catch (e) {} };

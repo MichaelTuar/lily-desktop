@@ -2,6 +2,13 @@
 // Chat: local proxy (backend/server.js) first, then the in-app Ollama bridge.
 // Voice: custom voices from the project's voices/ folder, spoken offline by
 // PocketTTS through the backend; replies play as audio while Lily talks.
+// Extras (the ✨ button under the gear): sticky notes + routines, rain
+// ambience, Desk Drawer + roommates, Study (parallel play + Read with me),
+// doodles + doodle picker, and keepsakes (Question Jar, diary replies, Our
+// Year) live in ./extras.js; the doodle shapes live in ./doodles.js.
+import { DOODLES, createDoodleSvg, splitDoodleTokens, doodleLabel } from './doodles.js';
+import { initExtras } from './extras.js';
+
 const CHAT_API_URL = 'http://localhost:3001/api/chat';
 const VOICES_API_URL = 'http://localhost:3001/api/voices';
 const SPEAK_API_URL = 'http://localhost:3001/api/speak';
@@ -11,6 +18,7 @@ const MODEL_STORAGE_KEY = 'lily.chat.model';
 const VOICE_STORAGE_KEY = 'lily.voice.id';
 const SPEAK_STORAGE_KEY = 'lily.tts.enabled';
 const TTS_ENGINE_STORAGE_KEY = 'lily.tts.engine';
+const TIMESTAMPS_STORAGE_KEY = 'lily.chat.timestamps';
 const MIC_MODE_STORAGE_KEY = 'lily.mic.mode';
 const MIC_KEY_STORAGE_KEY = 'lily.mic.pttKey';
 const MIC_SEND_NOW_STORAGE_KEY = 'lily.mic.sendNow';
@@ -52,6 +60,10 @@ const studyMinusEl = document.getElementById('study-minus');
 const studyPlusEl = document.getElementById('study-plus');
 const studyResetEl = document.getElementById('study-reset');
 const studyNoteEl = document.getElementById('study-note');
+const chatDoodleEl = document.getElementById('chat-doodle');
+const doodlePickerEl = document.getElementById('doodle-picker');
+let extrasController = null;
+let showTimestamps = storageGet(TIMESTAMPS_STORAGE_KEY) !== '0';
 
 let chatBusy = false;
 let chatPendingEl = null;
@@ -75,6 +87,14 @@ let currentAudioSeq = 0;
 let cancelCurrentPlayback = null;
 let chatSpeakTimer = null;
 let statusTimer = null;
+// Other audio owners (the "Read with me" reader) register here so that chat
+// speech taking over the speakers pauses them: stopSpeaking() runs every hook.
+const speechStopHooks = new Set();
+
+function setReaderSpeaking(value) {
+  playbackActive = !!value;
+  setAvatarSpeaking(!!value);
+}
 
 const MAX_SPEECH_CHARS = 3000; // don't read out an essay
 const SPEECH_CHUNK_CHARS = 180; // speak in small chunks so Lily starts quickly
@@ -159,10 +179,42 @@ function formatBytes(n) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
 }
 
-function appendChatMessage(role, text, files) {
+// Local-time label under a chat bubble: "14:05" today, "Dec 27, 14:05" otherwise.
+function formatMessageTime(ts) {
+  const d = ts ? new Date(ts) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  if (sameDay) return hh + ':' + mm;
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  return mon + ' ' + d.getDate() + ', ' + hh + ':' + mm;
+}
+
+// Fill a bubble body with plain text + any [doodle:id] tokens drawn as inline
+// SVG (allowlisted ids only — never model- or user-authored markup).
+function fillMessageContent(bodyEl, text, role) {
+  const parts = splitDoodleTokens(text);
+  for (const part of parts) {
+    if (part.type === 'doodle') {
+      const wrap = document.createElement('span');
+      wrap.className = 'msg-doodle';
+      const svg = createDoodleSvg(part.id, { size: 44, title: doodleLabel(part.id) });
+      if (svg) wrap.appendChild(svg);
+      bodyEl.appendChild(wrap);
+    } else {
+      bodyEl.appendChild(document.createTextNode(part.text));
+    }
+  }
+  return bodyEl;
+}
+
+function appendChatMessage(role, text, files, ts) {
   if (!chatMessagesEl) return null;
   const el = document.createElement('div');
   el.className = 'msg ' + role;
+  let bodyEl = null;
   if (Array.isArray(files) && files.length) {
     const row = document.createElement('div');
     row.className = 'msg-files';
@@ -173,16 +225,60 @@ function appendChatMessage(role, text, files) {
       row.appendChild(tag);
     }
     el.appendChild(row);
-    const body = document.createElement('div');
-    body.className = 'msg-text';
-    body.textContent = text;
-    el.appendChild(body);
-  } else {
-    el.textContent = text;
+    bodyEl = document.createElement('div');
+    bodyEl.className = 'msg-text';
+    el.appendChild(bodyEl);
+  }
+  if (!bodyEl) {
+    bodyEl = document.createElement('div');
+    bodyEl.className = 'msg-body';
+    el.appendChild(bodyEl);
+  }
+  fillMessageContent(bodyEl, String(text == null ? '' : text), role);
+  const stamp = formatMessageTime(ts);
+  if (stamp) {
+    const timeEl = document.createElement('span');
+    timeEl.className = 'msg-time';
+    timeEl.textContent = stamp;
+    el.appendChild(timeEl);
   }
   chatMessagesEl.appendChild(el);
   chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
   return el;
+}
+
+// Replace a pending bubble's "..." with the real reply (text + doodles + time).
+function setBubbleContent(el, text) {
+  if (!el) return;
+  let body = el.querySelector('.msg-body');
+  if (!body) {
+    el.textContent = '';
+    body = document.createElement('div');
+    body.className = 'msg-body';
+    el.appendChild(body);
+  }
+  body.textContent = '';
+  fillMessageContent(body, String(text == null ? '' : text), 'assistant');
+  const stamp = formatMessageTime(Date.now());
+  if (stamp) {
+    let timeEl = el.querySelector('.msg-time');
+    if (!timeEl) {
+      timeEl = document.createElement('span');
+      timeEl.className = 'msg-time';
+      el.appendChild(timeEl);
+    }
+    timeEl.textContent = stamp;
+  }
+}
+
+function applyTimestampPref() {
+  if (chatMessagesEl) chatMessagesEl.classList.toggle('msg-timestamps-off', !showTimestamps);
+}
+
+function setShowTimestamps(on) {
+  showTimestamps = !!on;
+  storageSet(TIMESTAMPS_STORAGE_KEY, showTimestamps ? '1' : '0');
+  applyTimestampPref();
 }
 
 // ---------------------------------------------------------------------------
@@ -290,7 +386,7 @@ async function loadHistory() {
     const files = Array.isArray(e.files) && e.files.length
       ? e.files.map((n) => ({ name: String(n) }))
       : undefined;
-    appendChatMessage(role, text, files);
+    appendChatMessage(role, text, files, e && e.ts);
   }
   chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
   restoredTail = entries.slice(-10).map((e) => ({
@@ -360,7 +456,7 @@ const LAUGH_RE = /(?:^|\W)(?:ha(?:ha)+|he(?:he)+|hi(?:hi)+|l+o+l+z?|lmao|rofl|la
 // the avatar window uses both for her giggle samples (head pats, laughs).
 function pushVoiceState() {
   if (bridge && bridge.setVoiceState) {
-    bridge.setVoiceState({ voice: selectedVoiceId || '', muted: !ttsEnabled });
+    bridge.setVoiceState({ voice: selectedVoiceId || '', muted: !ttsEnabled, engine: ttsEngine });
   }
 }
 
@@ -408,6 +504,7 @@ function renderStudyState(state) {
   }
   if (phase === 'focus' || phase === 'break') startStudyTick();
   else stopStudyTick();
+  if (extrasController && extrasController.onStudyState) extrasController.onStudyState(state);
 }
 
 function tickStudyClock() {
@@ -438,7 +535,7 @@ function speakAnnouncement(raw) {
   if (!text) return;
   const kind = String(payload.kind || '');
   if (kind === 'followup' || kind === 'spontaneous') {
-    appendChatMessage('assistant', text);
+    appendChatMessage('assistant', text, undefined, new Date().toISOString());
     persistMessage('assistant', text);
   }
   const trySpeak = () => {
@@ -556,14 +653,24 @@ async function loadModels() {
 // ---------------------------------------------------------------------------
 function updateVoiceButtons() {
   const hasVoice = !!(voiceSelectEl && voiceSelectEl.value);
+  const engineOff = ttsEngine === 'off';
   if (voicePreviewEl) voicePreviewEl.disabled = !hasVoice;
   if (voiceAddEl) voiceAddEl.disabled = !(bridge && bridge.addVoice);
   if (speakToggleEl) {
-    speakToggleEl.textContent = ttsEnabled ? 'On' : 'Off';
-    speakToggleEl.classList.toggle('off', !ttsEnabled);
-    speakToggleEl.title = ttsEnabled
-      ? 'Lily speaks replies (click to mute)'
-      : 'Lily is muted for replies (click to unmute)';
+    if (engineOff) {
+      // Voice engine: Off -> no TTS model runs at all; the mute toggle is moot.
+      speakToggleEl.textContent = 'Off';
+      speakToggleEl.classList.add('off');
+      speakToggleEl.disabled = true;
+      speakToggleEl.title = 'Voice engine is Off (gear -> Voice engine: pick PocketTTS or Chatterbox to talk)';
+    } else {
+      speakToggleEl.disabled = false;
+      speakToggleEl.textContent = ttsEnabled ? 'On' : 'Off';
+      speakToggleEl.classList.toggle('off', !ttsEnabled);
+      speakToggleEl.title = ttsEnabled
+        ? 'Lily speaks replies (click to mute)'
+        : 'Lily is muted for replies (click to unmute)';
+    }
   }
 }
 
@@ -661,6 +768,14 @@ function populateTtsEngineSelect() {
   if (!ttsEngineSelectEl) return;
   const current = ttsEngineSelectEl.value;
   ttsEngineSelectEl.innerHTML = '';
+  // "Off" is a desktop-side setting, not a backend engine: no TTS worker runs
+  // at all (text-only chat, frees GPU/CPU memory). setup still installs the
+  // engines; this is just the switch.
+  const offOpt = document.createElement('option');
+  offOpt.value = 'off';
+  offOpt.textContent = 'Off (no voice - frees memory)';
+  if (current === 'off') offOpt.selected = true;
+  ttsEngineSelectEl.appendChild(offOpt);
   for (const eng of ttsEngines) {
     const opt = document.createElement('option');
     opt.value = eng.id;
@@ -668,27 +783,60 @@ function populateTtsEngineSelect() {
     if (eng.id === current) opt.selected = true;
     ttsEngineSelectEl.appendChild(opt);
   }
-  // Keep the stored engine if it exists in the list; otherwise pick the first
-  // installed engine (PocketTTS is always installed).
-  const stored = ttsEngines.find((e) => e.id === ttsEngine);
-  const chosen = (stored && ttsEngines.some((e) => e.id === stored.id)) ? stored.id : (ttsEngines.find((e) => e.installed) || {}).id;
+  // Keep the stored engine if it exists in the list (or "off"); otherwise pick
+  // the first installed engine (PocketTTS is always installed).
+  let chosen = '';
+  if (ttsEngine === 'off') chosen = 'off';
+  else if (ttsEngines.some((e) => e.id === ttsEngine)) chosen = ttsEngine;
+  else chosen = (ttsEngines.find((e) => e.installed) || {}).id || 'pockettts';
   if (chosen) ttsEngineSelectEl.value = chosen;
   ttsEngine = chosen || 'pockettts';
   storageSet(TTS_ENGINE_STORAGE_KEY, ttsEngine);
   if (ttsEngineStatusEl) {
-    const status = ttsEngines.map((e) => (e.installed ? e.name : e.name + ' (not installed)')).join(', ');
-    ttsEngineStatusEl.textContent = status;
+    ttsEngineStatusEl.textContent = ttsEngine === 'off'
+      ? 'Voice is Off - no TTS model runs; text chat only.'
+      : ttsEngines.map((e) => (e.installed ? e.name : e.name + ' (not installed)')).join(', ');
   }
-  // Preload the chosen engine's model in the background (app start).
+  // Preload the chosen engine's model in the background (app start). "off"
+  // asks the backend to stop any running TTS worker instead.
   warmEngine(ttsEngine);
+  updateVoiceButtons();
+  pushVoiceState();
 }
 
 function setTtsEngine(id) {
   ttsEngine = id;
   storageSet(TTS_ENGINE_STORAGE_KEY, id);
   if (ttsEngineSelectEl) ttsEngineSelectEl.value = id;
-  // Preload this engine's model now so the first spoken reply is fast.
-  warmEngine(id);
+  if (id === 'off') {
+    // Stop any playing reply, tell the backend "off" (it shuts every TTS worker
+    // down so its model leaves VRAM/RAM; giggle warm-ups are cancelled too).
+    stopSpeaking();
+    warmEngine('off');
+  } else {
+    // Preload this engine's model now so the first spoken reply is fast.
+    warmEngine(id);
+  }
+  if (ttsEngineStatusEl) {
+    ttsEngineStatusEl.textContent = id === 'off'
+      ? 'Voice is Off - no TTS model runs; text chat only.'
+      : ttsEngines.map((e) => (e.installed ? e.name : e.name + ' (not installed)')).join(', ');
+  }
+  updateVoiceButtons();
+  pushVoiceState();
+}
+
+// Which engine will actually speak: "off" when voice is switched off, the
+// selected engine when installed, otherwise PocketTTS (always present).
+// Shared by chat replies and the "Read with me" reader in extras.js.
+function effectiveEngineId() {
+  if (ttsEngine === 'off') return 'off';
+  let id = ttsEngine;
+  if (ttsEngines.length) {
+    const sel = ttsEngines.find((e) => e.id === id);
+    if (!sel || !sel.installed) id = 'pockettts';
+  }
+  return id;
 }
 
 // ---------------------------------------------------------------------------
@@ -740,6 +888,9 @@ function stopSpeaking() {
   }
   stopActiveSources();
   currentAudioSeq++;
+  for (const hook of Array.from(speechStopHooks)) {
+    try { hook(); } catch (e) {}
+  }
   playbackActive = false;
   setAvatarSpeaking(false);
   return currentAudioSeq;
@@ -864,11 +1015,12 @@ async function speakText(text, { preview = false } = {}) {
 
   // Which engine will actually be used. If the selected one is not installed
   // (yet), fall back to PocketTTS so speech keeps working; the gear select
-  // shows which engines are available.
-  let engineId = ttsEngine;
-  if (ttsEngines.length) {
-    const sel = ttsEngines.find((e) => e.id === engineId);
-    if (!sel || !sel.installed) engineId = 'pockettts';
+  // shows which engines are available. "off" means no TTS at all.
+  const engineId = effectiveEngineId();
+  if (engineId === 'off') {
+    if (preview) showStatus('Voice engine is Off - pick PocketTTS or Chatterbox in the gear settings to hear a voice.', { info: true, clearAfter: 4500 });
+    else setAvatarSpeaking(false);
+    return;
   }
 
   const chunks = splitForSpeech(spoken);
@@ -994,7 +1146,7 @@ async function speakText(text, { preview = false } = {}) {
 }
 
 function speakReply(text) {
-  if (!ttsEnabled) {
+  if (!ttsEnabled || effectiveEngineId() === 'off') {
     stopSpeaking();
     return;
   }
@@ -1044,11 +1196,11 @@ async function addVoice() {
 function finishChatReply(reply) {
   const text = (reply == null || reply === '') ? '(no reply)' : String(reply).trim();
   if (chatPendingEl) {
-    chatPendingEl.textContent = text;
+    setBubbleContent(chatPendingEl, text);
     chatPendingEl.classList.remove('pending');
     chatPendingEl = null;
   } else {
-    appendChatMessage('assistant', text);
+    appendChatMessage('assistant', text, undefined, new Date().toISOString());
   }
   persistMessage('assistant', text);
   if (bridge && bridge.moodSettle) bridge.moodSettle();
@@ -1061,11 +1213,11 @@ function finishChatReply(reply) {
 
 function failChat(message) {
   if (chatPendingEl) {
-    chatPendingEl.textContent = message;
+    setBubbleContent(chatPendingEl, message);
     chatPendingEl.classList.remove('pending');
     chatPendingEl = null;
   } else {
-    appendChatMessage('assistant', message);
+    appendChatMessage('assistant', message, undefined, new Date().toISOString());
   }
   stopSpeaking();
   setChatBusy(false);
@@ -1298,7 +1450,7 @@ async function sendChatMessage(text, options = {}) {
   if (pttRequested || pttHeld) endPtt(null, { cancel: true });
   stopSpeaking();
   setChatBusy(true);
-  appendChatMessage('user', message || DEFAULT_ATTACH_REQUEST, attachments.map((a) => ({ name: a.name, kind: a.kind })));
+  appendChatMessage('user', message || DEFAULT_ATTACH_REQUEST, attachments.map((a) => ({ name: a.name, kind: a.kind })), new Date().toISOString());
   chatPendingEl = appendChatMessage('assistant', '...');
   if (chatPendingEl) chatPendingEl.classList.add('pending');
 
@@ -1497,7 +1649,10 @@ function setSettingsOpen(open) {
     chatSettingsToggleEl.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
   if (!open && capturingKey) cancelKeyCapture();
-  if (open) renderMicSettings();
+  if (open) {
+    renderMicSettings();
+    if (extrasController && extrasController.close) extrasController.close();
+  }
 }
 
 // --- Mic capture graph -----------------------------------------------------
@@ -2218,8 +2373,35 @@ function init() {
 
   initMicUi();
   updateVoiceButtons();
+  applyTimestampPref();
   initStudyBar();
   pushVoiceState();
+  // Lily's extras (✨ button under the gear): notes + routines, rain ambience,
+  // Desk Drawer + roommates, Study (parallel play + Read with me), sketchbook
+  // + doodle picker, and keepsakes (Question Jar, diary replies, Our Year).
+  extrasController = initExtras({
+    bridge,
+    showStatus,
+    hideStatus,
+    log,
+    storageGet,
+    storageSet,
+    sendMessage: (text, options) => sendChatMessage(text, options || {}),
+    speakLine: (text) => { if (ttsEnabled) speakText(text); },
+    stopSpeaking,
+    addStopHook: (fn) => { speechStopHooks.add(fn); return () => speechStopHooks.delete(fn); },
+    setReaderSpeaking,
+    getVoiceId: () => (voiceSelectEl ? voiceSelectEl.value : ''),
+    getEngineId: effectiveEngineId,
+    getEngineInfo: () => ttsEngines.find((e) => e.id === effectiveEngineId()) || null,
+    getAudioContext,
+    decodeSpeechBlob,
+    requestSpeechChunk: (text, voiceId, engineId) => requestSpeechChunk(text, voiceId, engineId),
+    onTimestampsChange: (on) => setShowTimestamps(on),
+    isTimestampsOn: () => showTimestamps,
+    closeSettings: () => setSettingsOpen(false),
+    onExtrasOpen: () => {},
+  });
   if (bridge && bridge.onMoodState) {
     bridge.onMoodState((state) => { currentChatMood = String((state && state.mood) || 'neutral'); });
   }

@@ -1,13 +1,16 @@
 # ============================================================================
 #  setup-stt.ps1 - local speech-to-text (faster-whisper + base.en model)
 # ============================================================================
-#  1) Creates tts-env (Python 3.12 preferred, 3.11 fallback) from
-#     requirements\stt-whisper.txt if the packages are not already importable.
+#  1) Creates tts-env (Python 3.12 preferred, 3.11 next, then whatever
+#     `python` is on PATH) from requirements\stt-whisper.txt if the packages
+#     are not already importable.
 #  2) Downloads the faster-whisper base.en model files (~141 MB total) from
 #     Hugging Face into assets\whisper\base.en (gitignored; GitHub rejects the
 #     138 MB model.bin, so it is downloaded here instead of committed).
 #  Safe to re-run: installed packages and verified model files are kept.
-#    powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\setup-stt.ps1"
+#  Once tts-env exists Lily always uses tts-env\Scripts\python.exe, so
+#  installing a newer Python on Windows later never changes what Lily runs.
+#    powershell -NoProfile -ExecutionPolicy Bypass -File "scripts/setup-stt.ps1"
 # ============================================================================
 param([switch]$Force)
 $ErrorActionPreference = 'Stop'
@@ -18,10 +21,61 @@ $req = Join-Path $root 'requirements\stt-whisper.txt'
 $whisperRoot = Join-Path $root 'assets\whisper'
 $whisperDir = Join-Path $whisperRoot 'base.en'
 
+# Windows PowerShell 5.1 turns a native exe's stderr into a TERMINATING error
+# when $ErrorActionPreference is 'Stop' and the call redirects output
+# (*> / 2>&1). On a fresh PC that fired immediately: the "is it installed?"
+# import probe prints a ModuleNotFoundError traceback to stderr before the
+# packages exist. Every exe call below goes through Invoke-Native, which
+# relaxes the preference for the length of the call and returns the exit code.
+function Invoke-Native {
+  param(
+    [Parameter(Mandatory = $true)][string]$Exe,
+    [string[]]$Arguments = @(),
+    [switch]$Quiet
+  )
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    if ($Quiet) {
+      & $Exe @Arguments *> $null
+    } else {
+      # Out-Host keeps pip's live output on screen without mixing it into the
+      # function's return value. Callers read $LASTEXITCODE right afterwards.
+      & $Exe @Arguments | Out-Host
+    }
+  } finally {
+    $ErrorActionPreference = $previous
+  }
+}
+
+# Create the venv without separate Python version probes (a missing version
+# makes `py -3.x` write to stderr, which used to abort the script too). Try
+# the known-good interpreters newest-first - pinned torch/cu124 and
+# ctranslate2 wheels exist for 3.11/3.12, not always for newer Pythons - then
+# fall back to whatever `python` is on PATH.
+function New-LilyVenv {
+  param([string]$Path, [string[]]$Versions)
+  $candidates = @()
+  if (Get-Command py -ErrorAction SilentlyContinue) {
+    foreach ($v in $Versions) { $candidates += ,@('py', @("-$v")) }
+  }
+  if (Get-Command python -ErrorAction SilentlyContinue) { $candidates += ,@('python', @()) }
+  $newPy = Join-Path $Path 'Scripts\python.exe'
+  foreach ($c in $candidates) {
+    $exe = $c[0]
+    $baseArgs = @($c[1])
+    if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Host ("[..] Creating the Python environment at " + (Split-Path -Leaf $Path) + " (trying " + $exe + " " + ($baseArgs -join ' ') + ")...")
+    Invoke-Native -Exe $exe -Arguments ($baseArgs + @('-m', 'venv', $Path)) -Quiet
+    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $newPy)) { return $true }
+  }
+  return $false
+}
+
 function Test-SttReady {
   param([string]$exe)
   if (-not (Test-Path -LiteralPath $exe)) { return $false }
-  & $exe -c "import faster_whisper, ctranslate2, soundfile, av" *> $null
+  Invoke-Native -Exe $exe -Arguments @('-c', 'import faster_whisper, ctranslate2, soundfile, av') -Quiet
   return ($LASTEXITCODE -eq 0)
 }
 
@@ -45,37 +99,19 @@ function Test-ModelReady {
 if ((Test-Path -LiteralPath $py) -and -not (Test-SttReady $py)) {
   # Existing venv is missing packages - try installing into it first.
   Write-Host '[..] Installing speech-to-text packages into tts-env (needs internet once)...'
-  & $py -m pip install --upgrade pip *> $null
-  & $py -m pip install -r $req
+  Invoke-Native -Exe $py -Arguments @('-m', 'pip', 'install', '--upgrade', 'pip') -Quiet
+  Invoke-Native -Exe $py -Arguments @('-m', 'pip', 'install', '-r', $req)
 } elseif (-not (Test-SttReady $py)) {
-  $foundExe = $null
-  $foundArgs = @()
-  if (Get-Command py -ErrorAction SilentlyContinue) {
-    foreach ($ver in @('3.12', '3.11')) {
-      & py "-$ver" --version *> $null
-      if ($LASTEXITCODE -eq 0) { $foundExe = 'py'; $foundArgs = @("-$ver"); break }
-    }
-  }
-  if (-not $foundExe -and (Get-Command python -ErrorAction SilentlyContinue)) {
-    & python --version *> $null
-    if ($LASTEXITCODE -eq 0) { $foundExe = 'python'; $foundArgs = @() }
-  }
-  if (-not $foundExe) {
-    Write-Host '[!!] Python 3.12 (or 3.11) was not found.' -ForegroundColor Yellow
+  if (-not (New-LilyVenv -Path $venvDir -Versions @('3.12', '3.11'))) {
+    Write-Host '[!!] Python 3.12 (or 3.11) was not found, or the environment could not be created.' -ForegroundColor Yellow
     Write-Host '     Install Python from https://www.python.org (tick "Add python.exe to PATH"),' -ForegroundColor Yellow
+    Write-Host '     or run:  winget install --id Python.Python.3.12 -e  and accept its prompts,' -ForegroundColor Yellow
     Write-Host '     then run setup-lily.bat again. (Text chat still works without speech-to-text.)' -ForegroundColor Yellow
     exit 1
   }
-  Write-Host "[..] Creating the speech-to-text Python environment at tts-env (using $foundExe $($foundArgs -join ' '))..."
-  $pyArgs = @($foundArgs) + @('-m', 'venv', $venvDir)
-  & $foundExe @pyArgs
-  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $py)) {
-    Write-Host '[!!] Could not create tts-env.' -ForegroundColor Yellow
-    exit 1
-  }
   Write-Host '[..] Installing speech-to-text packages into tts-env (needs internet once)...'
-  & $py -m pip install --upgrade pip *> $null
-  & $py -m pip install -r $req
+  Invoke-Native -Exe $py -Arguments @('-m', 'pip', 'install', '--upgrade', 'pip') -Quiet
+  Invoke-Native -Exe $py -Arguments @('-m', 'pip', 'install', '-r', $req)
 }
 if (-not (Test-SttReady $py)) {
   Write-Host '[!!] Speech-to-text package install did not finish.' -ForegroundColor Yellow

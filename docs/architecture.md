@@ -37,7 +37,7 @@ like devices on a small private network:
    /api/tts/warm, /api/voices, /api/transcribe, /api/journal, /api/persona,
    /api/clipboard, /api/attachments, /api/health and friends. Validates input,
    forwards work, returns results.
-   PHONE MODE (D19): when started with LILY_REMOTE_TOKEN set (start-lily-phone.ps1),
+   PHONE MODE (D19): when started with LILY_REMOTE_TOKEN set (scripts\start-lily-phone.ps1),
    the same app also opens HTTPS on 0.0.0.0:3443 using the self-signed certificate
    in tunnel/tls (private key + passphrase) - pinned by Lily Pocket. Non-loopback
    callers must present the Bearer token; missing/bad certificate exits instead of
@@ -136,8 +136,8 @@ Upkeep runs on every journal roll: facts the conversation still touches get
 reinforced (their clock resets); facts untouched for 30 days are forgotten.
 She stores what is needed to know and forgets what is not - unless the
 conversation keeps bringing it back, which is how real memory works.
-Erase: erase-lily-memories.ps1 ("Erase Lily's Memories.lnk") asks for a
-typed YES, runs stop-lily.ps1 (a live session would rewrite the files),
+Erase: scripts\erase-lily-memories.ps1 ("Erase Lily's Memories.bat") asks for a
+typed YES, runs scripts\stop-lily.ps1 (a live session would rewrite the files),
 then deletes data/memory.json, data/chat-history.jsonl and the log files
 (session.log, backend.out.log, backend.err.log - logs can contain message
 previews and attachment names) only. Settings, voices and models are never
@@ -336,6 +336,112 @@ Bonus - the lines that look most like math but aren't:
                      -> right-triangle geometry: how far the foot drops
                         when the knee bends. (pet.js ~1705)
 
+
+LILY'S EXTRAS LAYER + HANGOUT + NANO (added Dec 28, local build)
+----------------------------------------------------------------
+Everything behind the chat header's new sparkle button (under the gear) is
+split the same way as the rest of Lily: dumb renderers, one local server, and
+the main process as gatekeeper.
+
+CHAT RENDERER
+- src/renderer/extras.js  the Extras panel controller: six tabs (Notes, Rain,
+                           Desk, Study, Doodles, Keepsakes). Talks to the
+                           backend over the same localhost:3001 API as chat,
+                           and to the main process through three narrow
+                           preload calls (getExtrasPrefs / setExtrasPrefs /
+                           makeYearKeepsake). All DOM is built with
+                           createElement + textContent - no innerHTML.
+- src/renderer/doodles.js  procedural doodle library: 13 allowlisted ids drawn
+                           as inline SVG with document.createElementNS. A
+                           chat message carries a doodle as a plain token
+                           "[doodle:cat]" (tiny in history and prompt), and
+                           chat.js draws it as a sticker. No image model.
+- src/renderer/ambience.js "Rain on the window": WebAudio synth (noise buffers
+                           -> filters -> slow LFOs -> layer gains -> master).
+                           No audio files. Focus Mode can auto-start the
+                           'focus' preset; chat.js keeps a hook list so chat
+                           speech pauses the "Read with me" reader.
+- chat.js / chat.html / chat.css: message timestamps (ts already stored in
+                           chat-history.jsonl; main now returns it on restore),
+                           the notes tray + doodle picker, and initExtras().
+
+PET RENDERER (pet.js)
+- desk.group: procedural Three.js props (lamp / mug+side table / plant /
+  polaroid / books / seashell) placed relative to the avatar's framed height,
+  plus MochiPet.vrm / LumiPet.vrm loaded on demand with the existing VRM
+  loader. disposeAvatar() deliberately keeps desk.group so props survive VRM
+  swaps. Picking is a THREE.Raycaster hit on desk.group.children:
+  - lamp  -> preload deskAction('lamp-cycle') -> main cycles Lighting presets
+  - pet   -> a little hop (no main round-trip)
+  - steam -> main sends { type:'steam' } when the user logs a chat message
+  A parallel-play pose (journaling) is just the existing 'pose' command sent
+  by main when a Focus block starts/ends.
+
+MAIN PROCESS (main.js + chat-preload.js + preload.js)
+- settings.extras { deskProps, pets, parallelPlay } + firstRunAt (plant growth
+  clock) live in data/settings.json, whitelisted by normalizeExtras().
+  pushDeskConfig() sends { type:'desk', config } to the pet window on ready
+  and whenever the extras panel changes prefs.
+- "Our Year with Lily": src/year-keepsake.js reads the local data files
+  (memory.json, diary.md, keepsakes.json, sketchbook.json, notes.json,
+  study.json), escapes every stored string, and writes one self-contained
+  HTML file (CSP default-src 'none', no scripts, no remote URLs) to
+  data/our-year-YYYY.html, then opens it like Open Diary.
+
+BACKEND (backend/server.js + backend/extras.js + backend/diary.js)
+- New JSON stores in data/ (gitignored; each has a LILY_*_FILE env override
+  so the security suite only ever touches temp files):
+    notes.json      gentle notes, open loops, routine flags, done log
+    sketchbook.json doodles [{ id (allowlist), caption, ts }]
+    keepsakes.json  Question Jar answers + diary replies
+    reading.json    one "Read with me" document + bookmark (<= 400k chars)
+- Routes: GET/POST /api/notes, POST /api/routines/claim, GET/POST
+  /api/sketchbook, GET /api/keepsakes, POST /api/keepsakes/jar, POST
+  /api/keepsakes/diary-reply, GET/POST /api/reading. (Voice engine "Off" needs
+  no new endpoint: /api/tts/warm with engine "off" stops every TTS worker.)
+  They sit behind the same
+  auth wall, CSRF origin guard, JSON content-type gate and logging rules
+  (counts/lengths only - never note/kept text). Validation caps every field.
+- /api/chat markers: [LOOP: ...] -> open loops (stripped), [DOODLE: id] ->
+  allowlisted "[doodle:id]" token (anything else stripped). Open loops and
+  diary replies are injected only on relevant turns, in the system field.
+- bindings for Hangout: /hangout, /hangout/lib, /hangout/rooms are static,
+  loopback-only (hangoutLoopbackOnly), GET/HEAD only, strict CSP, vendored
+  Three.js and five WebP panoramas in assets/hangout/rooms/.
+
+CHATTERBOX NANO (tts.js + tts_chatterbox.py)
+- One worker script, two engine definitions: 'chatterbox' (Turbo) and
+  'chatterbox-nano' (LILY_CHATTERBOX_NANO=1). workerEnv(extraEnv) strips any
+  inherited flag before applying per-engine env so one engine can never poison
+  the other. from_pretrained(device, nano=NANO) loads the 110M Nano weights.
+  The Nano probe checks the installed chatterbox/tts_turbo.py for
+  NANO_REPO_ID without importing torch.
+
+VOICE ENGINE: OFF (free VRAM/RAM when she doesn't need to speak)
+----------------------------------------------------------------
+The gear's Voice engine list has a desktop-side "Off" choice (value "off").
+It is not a backend engine: chat.js simply never calls /api/speak, never
+pre-spawns a worker, and when you pick Off it POSTs { engine: "off" } to the
+existing /api/tts/warm endpoint. The backend treats that as "stop every TTS
+worker" (tts.unload('') closes each worker's stdin/stdout child and clears the
+client map, sfx.cancelWarmups() drops any pending 20 s giggle warm-up timer so
+it can't re-spawn Turbo). speakText / speakReply / the Read with me reader and
+the voice preview all short-circuit while the engine is "off"; the chat window
+pushes { voice, muted, engine } to main -> pet window so head pats stay visual
+only (no /api/sfx/giggle fetch). Picking a real engine again warms it as usual.
+Tests: the D26 CSRF check also asserts engine=off is a clean no-op when idle.
+
+LAUNCHER LAYOUT (root stays tidy)
+---------------------------------
+Project root = only the double-click .bat files (setup-lily.bat, Start Lily.bat,
+Start Lily Phone.bat, Stop Lily.bat, Erase Lily's Memories.bat,
+wireguard-setup.bat) plus docs/config. Every PowerShell script lives in
+scripts\. The .bat wrappers call "%~dp0scripts\<name>.ps1"; the four scripts
+moved from the root (start-lily, start-lily-phone, stop-lily,
+erase-lily-memories) compute $root as Split-Path -Parent $PSScriptRoot, and
+start-lily-phone finds docked-network.ps1 next to itself. The security suite's
+static check asserts no .ps1 sits in the root and every launcher points into
+scripts\.
 
 WHAT YOU CAN ALREADY EXPLAIN (interview gold)
 ---------------------------------------------

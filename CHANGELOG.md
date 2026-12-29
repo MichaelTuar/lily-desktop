@@ -2,6 +2,113 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
+## 2026-12-28 — Lily's extras (✨ panel in chat) + Hangout preview + Chatterbox Nano test engine — LOCAL BUILD, not pushed
+
+**Lily's extras — one new button in the chat header, right under the settings gear**
+(nothing added to Lily's right-click menu; all six tabs live in `src/renderer/extras.js`):
+
+- **Notes (sticky notes + recall + routines):** translucent notes tray above the chat with your
+  Remind-Me clipboard notes, open loops (`[LOOP: ...]` capture from chat) and Lily's gentle notes;
+  check one off (counted for the evening check-in) or dismiss it. Morning / evening routines claim
+  once per day per slot and summarize notes + completed wins; skippable, no guilt.
+- **Rain ("Rain on the window"):** procedural WebAudio ambience (`src/renderer/ambience.js`) — rain
+  on glass, lamp crackle, room hum, café murmur; per-layer mix + volume; optional Focus rain that
+  follows Focus Mode; the Hangout rooms use the same trick for per-room sound.
+- **Desk (Desk Drawer — free catalogue, not a shop):** procedural Three.js props in the avatar
+  window (`pet.js`): desk lamp (click cycles Lighting presets), coffee mug (steams when you send a
+  message), plant (grows slowly over ~8 weeks from `firstRunAt`), polaroid, books, seashell;
+  default lamp + mug. **Mochi & Lumi roommates** load the bundled pet VRMs; tap a pet for a hop.
+  Prefs live in `settings.extras` (main process) and ride a `desk` command to the pet window.
+- **Study:** Parallel Play (Lily settles into her journaling pose while a Focus block runs) and
+  **Read with me** — load a PDF/txt/article, have her read it aloud chunk by chunk with
+  play/pause, previous/next, 0.75–1.5× speed and a bookmark (`data/reading.json`), plus
+  "Chat about this".
+- **Doodles:** procedural inline-SVG doodles (`src/renderer/doodles.js`, 13 allowlisted ids) —
+  sketchbook tab + ✎ picker beside `+`; messages carry `[doodle:id]` tokens; Lily can doodle back
+  (`[DOODLE: id]` → validated token, anything else stripped).
+- **Keepsakes:** Question Jar (one fixed question a day, saved), Reply to her diary (margin replies
+  in `data/keepsakes.json`; referenced on diary-flavoured turns in the system field), and
+  **"Our Year with Lily"** (`src/year-keepsake.js` → HTML-escaped, script-free
+  `data/our-year-YYYY.html` opened in the default viewer).
+- **Message timestamps** in desktop chat (restored history now carries `ts`).
+- **Honesty rule** added to `src/persona-example.js`, `Modelfile.lily-g4b`, `Modelfile.partner-qwen4`
+  + a false-premise example (Reykjavik test); this PC's `data/persona.json` got the rule appended
+  (backup `.bak-honesty`). Existing installs: rebuild with `ollama create lily-g4b -f Modelfile.lily-g4b`.
+- Backend: new `backend/extras.js` + routes (`/api/notes`, `/api/routines/claim`, `/api/sketchbook`,
+  `/api/keepsakes`, `/api/keepsakes/jar`, `/api/keepsakes/diary-reply`, `/api/reading`); `[LOOP:]` and
+  `[DOODLE:]` markers in `/api/chat`; `listDiaryEntries()` in `diary.js`. All stores are env-overridable
+  temp files for tests, content-blind logs, strict caps.
+- Security suite: **83 → 96 checks** (D26 section: bounds, CSRF/415 on all new write routes,
+  content-blind logs, marker allowlists, backend↔renderer doodle allowlist sync, DOM-safe static
+  checks, year-keepsake XSS escaping, 401 wall on all 27 endpoints). `npm test` → **96 passed**.
+
+**Lily Hangout preview (M1 + ambience, uncommitted):** loopback-only 360° room viewer at `/hangout`
+(5 WebP rooms, gyro/drag look, Cardboard stereo split, fullscreen, strict CSP, vendored Three.js),
+now with a per-room procedural ambience toggle (off by default, tap to start). Avatar/voice/controller
+come in M2+.
+
+**Chatterbox Nano (optional desktop test engine, local only):** engine id `chatterbox-nano`
+("Chatterbox Nano (110M)") in the voice-engine dropdown via `LILY_CHATTERBOX_NANO=1` and
+`from_pretrained(device, nano=NANO)`. Installed on this PC by copying ResembleAI master's
+`chatterbox` package over the venv's 0.1.7 (PyPI 0.1.7 lacks `nano`); weights downloaded to the HF
+cache. `requirements/tts-chatterbox.txt` + `setup-chatterbox.ps1` still install PyPI 0.1.7, so a
+fresh PC shows Nano as "(not installed)" until the installer is updated. Turbo stays the main voice
+(Nano drifts more — the country-girl accent test). Not pushed.
+
+**Late-night follow-up (same local build): fresh-install fixes, Voice engine Off, tidy launcher layout**
+
+- **Fresh-PC setup bugs fixed (found on a clean Legion Go run):**
+  - `scripts\setup-stt.ps1` + `scripts\setup-chatterbox.ps1`: Windows PowerShell 5.1 turns a native
+    exe's stderr into a terminating `NativeCommandError` when `$ErrorActionPreference = 'Stop'` and
+    the call redirects output (`*>` / `2>&1`). On a fresh PC the "is it installed?" import probe
+    prints a `ModuleNotFoundError` traceback to stderr before the packages exist, so setup aborted
+    at the probe before installing anything. Every exe call now goes through a small
+    `Invoke-Native` helper (relaxes the preference for the length of the call, streams pip output
+    via `Out-Host`, callers read `$LASTEXITCODE`). The separate `py -3.x --version` probes were
+    removed too — `New-LilyVenv` simply tries `py -3.12`, `py -3.11`, then `python` to create the
+    venv. Once a venv exists Lily always uses its own `python.exe`, so installing a newer Python
+    later never changes what Lily runs. Same stderr trap hardened in `add-firewall-rule.ps1`
+    (netsh) and `wireguard-install.ps1` (wireguard.exe).
+  - `requirements\stt-whisper.txt` re-frozen from a fresh Python 3.12 venv: the first capture (56
+    packages) carried experimental extras (`luxtts-onnx`, `piper_phonemize`, `librosa`, ...) the STT
+    worker never imports, and `luxtts-onnx==0.1.1` no longer installs on Python 3.12 — the next
+    fresh-PC failure after the crash fix. Now 27 STT-only packages (faster-whisper 1.2.1, ctranslate2
+    4.9.3, onnxruntime, av, soundfile, numpy, tokenizers, huggingface_hub + their deps).
+  - Verified in throwaway empty-folder sandboxes (no venv, no models, no pip cache): `setup-stt.ps1`
+    fresh = exit 0 in ~35s (venv + packages + Whisper base.en model; sandbox worker transcribed a
+    real test WAV correctly), rerun = instant "already present"; `setup-chatterbox.ps1` fresh =
+    exit 0 in ~3.5 min (venv, CUDA PyTorch, full package list, "GPU voice engine ready"), rerun =
+    "already installed". Sandboxes deleted afterwards.
+  - `setup-lily.bat` / `INSTALL.md` / `setup-chatterbox.ps1`: honest antivirus note — Norton and
+    similar tools sometimes flag `setup-chatterbox.ps1` / `setup-stt.ps1` because they download and
+    install Python packages (PyTorch etc.); they are plain readable scripts that only run pip
+    against python.org / pytorch.org / PyPI. Restore/allow that file only if you trust the source;
+    never disable antivirus. Setup self-test wording updated 78 → 96 checks.
+- **Voice engine: Off (free VRAM/RAM):** new "Off (no voice - frees memory)" choice at the top of
+  the gear's Voice engine dropdown. No TTS worker is started or kept warm; picking Off POSTs
+  `{ engine: "off" }` to the existing `/api/tts/warm` endpoint, which calls `tts.unload('')` (stops
+  every TTS worker and clears the client map) and `sfx.cancelWarmups()` (drops pending 20 s giggle
+  warm-up timers). `speakText` / `speakReply` / the Read with me reader / the voice preview
+  short-circuit while Off (preview shows an info line), the reply mute toggle shows "Off" and is
+  disabled, and the chat window pushes `engine` with its voice-state so head pats/laughs stay
+  visual only (no `/api/sfx/giggle` fetch, no giggle command from main). Setup still installs
+  PocketTTS / Chatterbox; this is just the switch. Verified live in Electron + temp backend:
+  warm PocketTTS worker → pick Off → worker gone + log `[TTS] voice off - stopped pockettts` →
+  preview while Off spawns nothing → back on works. No new endpoint; D26 CSRF check extended.
+- **Tidy launcher layout:** project root now holds only the double-click `.bat` launchers
+  (`setup-lily.bat`, `Start Lily.bat`, `Start Lily Phone.bat`, `Stop Lily.bat`,
+  `Erase Lily's Memories.bat`, `wireguard-setup.bat`) plus docs/config — the four root PowerShell
+  scripts moved into `scripts\` (`start-lily.ps1`, `start-lily-phone.ps1`, `stop-lily.ps1`,
+  `erase-lily-memories.ps1`). Each moved script now computes `$root` as the parent of
+  `$PSScriptRoot`; `start-lily-phone.ps1` finds `docked-network.ps1` and `erase-lily-memories.ps1`
+  finds `stop-lily.ps1` next to itself; `.bat` wrappers call `%~dp0scripts\<name>.ps1`; local
+  `.lnk` shortcuts updated (gitignored). `stop-lily.ps1` now also closes the backend's
+  `cmd.exe /k node server.js` parent window (it used to look for a cmd child of node and leave the
+  window open). Verified live: `Stop Lily.bat` closed app, backend, cmd window, workers; ports
+  free. Security suite's D26 static check asserts no `.ps1` in the root, every `.bat` points into
+  `scripts\`, moved scripts resolve `$root` correctly, and the fresh-PC setup helpers/STT freeze
+  stay intact (suite stays **96 passed**).
+
 ## 2026-12-27 — Docked mode (USB cable) support + double-click `.bat` launchers · Desktop v1.1.0 / Pocket v0.3.0
 
 - **Docked mode (decision D24, SECURITY-REVIEW §8.17):** Lily Pocket can now talk to the PC

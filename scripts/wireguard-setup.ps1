@@ -580,7 +580,7 @@ if ($showAway) {
 } else {
   Write-Host '       (No Away QR this time - only Home was created.)' -ForegroundColor Gray
 }
-Write-Host '  3. Start phone mode on the PC: "Start Lily Phone.lnk" (or start-lily-phone.ps1).' -ForegroundColor Gray
+Write-Host '  3. Start phone mode on the PC: "Start Lily Phone.bat" (or scripts\start-lily-phone.ps1).' -ForegroundColor Gray
 Write-Host '     It checks the PC tunnel at launch and tells you if anything is out of sync.' -ForegroundColor Gray
 Write-Host '  4. Turn the tunnel ON in WireGuard. In Lily Pocket the light turns GREEN.' -ForegroundColor Gray
 Write-Host ''

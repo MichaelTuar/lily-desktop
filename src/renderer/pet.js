@@ -58,6 +58,22 @@ let renderer = null;
 let camera = null;
 const scene = new THREE.Scene();
 
+// Desk Drawer props + Mochi & Lumi roommates. Configured from the chat's ✨
+// extras panel (main sends a 'desk' command); everything here is procedural
+// Three.js geometry plus the two existing pet VRM files. desk.group is added
+// once and deliberately survives avatar swaps (disposeAvatar skips it).
+const desk = {
+  config: { props: [], pets: { mochi: false, lumi: false }, plantScale: 1, parallelPlay: true },
+  group: new THREE.Group(),
+  props: {},   // id -> { root, ...userData }
+  pets: { mochi: { loaded: false, loading: false }, lumi: { loaded: false, loading: false } },
+  steam: [],
+  frameHeight: 0,
+  floorY: 0,
+  centerX: 0,
+};
+scene.add(desk.group);
+
 const VISEMES = ['aa', 'ih', 'ou', 'ee', 'oh'];
 const weights = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
 const targets = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
@@ -124,6 +140,7 @@ let lastPatAt = 0;         // cooldown so rapid taps don't machine-gun
 let giggleCtx = null;      // lazily created AudioContext for giggle playback
 let giggleVoiceId = '';    // pushed from main (the chat window's selected voice)
 let giggleMuted = false;   // pushed from main (the speak toggle)
+let giggleEngineOff = false; // pushed from main: voice engine is Off -> no TTS audio at all
 let giggleInFlight = false;
 
 // Idle "glance around" (FUTURE IDEAS #5 - her own life): now and then she
@@ -406,8 +423,24 @@ if (desktop && desktop.onCommand) {
     else if (cmd.type === 'voice-state') {
       giggleVoiceId = String(cmd.voice || '');
       giggleMuted = !!cmd.muted;
+      giggleEngineOff = String(cmd.engine || '') === 'off';
     }
     else if (cmd.type === 'giggle') reactToPat({ fromChat: true });
+    // Desk Drawer + roommates (pushed by main from the extras panel prefs).
+    else if (cmd.type === 'desk') {
+      const c = cmd.config || {};
+      desk.config = {
+        props: Array.isArray(c.props) ? c.props.filter((p) => DESK_PROP_IDS.includes(p)) : [],
+        pets: { mochi: !!(c.pets && c.pets.mochi), lumi: !!(c.pets && c.pets.lumi) },
+        plantScale: Math.max(0.4, Math.min(1.4, Number(c.plantScale) || 1)),
+        parallelPlay: c.parallelPlay !== false,
+      };
+      syncDesk();
+      log('desk config -> [' + desk.config.props.join(',') + '] pets: '
+        + (desk.config.pets.mochi ? 'mochi ' : '') + (desk.config.pets.lumi ? 'lumi' : ''));
+    }
+    // Mug steam when the user sends a chat message.
+    else if (cmd.type === 'steam') spawnSteam();
   });
 }
 
@@ -459,6 +492,7 @@ function applyLightScale() {
   key.intensity = LIGHT_BASE.key * lightScale;
   rim.intensity = LIGHT_BASE.rim * lightScale;
   fill.intensity = LIGHT_BASE.fill * lightScale;
+  applyDeskLighting(); // desk lamp glow follows the Lighting brightness
 }
 
 const gl = renderer.getContext();
@@ -518,7 +552,8 @@ function disposeAvatar() {
   // (removing them leaves every later model with no light and renders black).
   for (let i = scene.children.length - 1; i >= 0; i--) {
     const child = scene.children[i];
-    if (!child.isLight) scene.remove(child);
+    // Keep the lights and the persistent desk group (props, roommates, steam).
+    if (!child.isLight && child !== desk.group) scene.remove(child);
   }
 
   vrm = null;
@@ -634,6 +669,7 @@ function onLoaded(gltf) {
     ready = true;
     setNote('');
     startLoop();
+    syncDesk(); // props + roommates place themselves relative to her new frame
 
     const meta = (vrm.meta && (vrm.meta.title || vrm.meta.name)) || 'avatar';
     log('avatar ready: ' + meta + ' · expressions [' + names.join(', ') + ']');
@@ -738,6 +774,10 @@ function frameFullBody() {
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   frameDist = (finalHeight * FRAME_PAD) / (2 * Math.tan(vFov / 2));
   frameTarget.set(center.x, center.y, 0);
+  // Desk Drawer / roommates place themselves relative to her frame and scale.
+  desk.frameHeight = finalHeight;
+  desk.centerX = center.x;
+  desk.floorY = center.y - finalHeight / 2;
   log('frame: bbox=' + size.toArray().map((n) => n.toFixed(2)).join('x')
     + ' center=' + center.toArray().map((n) => n.toFixed(2)).join(',')
     + ' dist=' + frameDist.toFixed(2));
@@ -939,8 +979,430 @@ function reactToPat(opts) {
   }, 3500);
   if (touch) patReact = { t0: now };
   // A giggle over her own reply audio would be rude - the visual still lands.
-  if (!giggleMuted && giggleVoiceId && !speaking) playGiggle();
+  // With the voice engine Off she never fetches giggle audio (no TTS worker).
+  if (!giggleMuted && !giggleEngineOff && giggleVoiceId && !speaking) playGiggle();
   log(touch ? 'head pat!' : 'giggle (laugh trigger)');
+}
+
+// ---------------------------------------------------------------------------
+// Desk Drawer props + Mochi & Lumi roommates
+// ---------------------------------------------------------------------------
+const DESK_PROP_IDS = ['lamp', 'mug', 'plant', 'frame', 'books', 'shell'];
+const _deskRay = new THREE.Raycaster();
+const _deskNdc = new THREE.Vector2();
+const _steamGeo = new THREE.SphereGeometry(1, 8, 6);
+const _leafGeo = new THREE.SphereGeometry(1, 12, 10);
+
+function deskMat(color, opts = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...opts });
+}
+
+function disposeObject3D(root) {
+  if (!root) return;
+  root.traverse((obj) => {
+    if (obj.geometry && obj.geometry !== _steamGeo && obj.geometry !== _leafGeo) {
+      try { obj.geometry.dispose(); } catch (e) {}
+    }
+    const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+    for (const m of mats) {
+      if (!m) continue;
+      for (const v of Object.values(m)) { if (v && v.isTexture) { try { v.dispose(); } catch (e) {} } }
+      try { m.dispose(); } catch (e) {}
+    }
+  });
+}
+
+// Warm desk lamp: base, stem, shade, glowing bulb, soft halo + a little point
+// light whose intensity follows the Lighting brightness.
+function buildLamp(H) {
+  const root = new THREE.Group();
+  root.userData.deskKind = 'lamp';
+  const baseMat = deskMat(0x3a3f4a, { roughness: 0.5, metalness: 0.5 });
+  const stemMat = deskMat(0x8a8f99, { roughness: 0.35, metalness: 0.75 });
+  const shadeMat = deskMat(0xffd9a0, { emissive: 0xffb45c, emissiveIntensity: 1.0, roughness: 0.6 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.062 * H, 0.072 * H, 0.016 * H, 24), baseMat);
+  base.position.y = 0.008 * H;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011 * H, 0.014 * H, 0.22 * H, 12), stemMat);
+  stem.position.y = 0.12 * H;
+  const joint = new THREE.Mesh(new THREE.SphereGeometry(0.018 * H, 12, 10), stemMat);
+  joint.position.y = 0.232 * H;
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.036 * H, 0.088 * H, 0.085 * H, 24, 1, true), shadeMat);
+  shade.position.y = 0.272 * H;
+  shadeMat.side = THREE.DoubleSide;
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03 * H, 14, 12), bulbMat);
+  bulb.position.y = 0.255 * H;
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xffd28a, transparent: true, opacity: 0.12, depthWrite: false });
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.11 * H, 16, 12), haloMat);
+  halo.position.y = 0.255 * H;
+  const light = new THREE.PointLight(0xffc37a, 0.45, 1.6 * H, 1.6);
+  light.position.set(0, 0.26 * H, 0.05 * H);
+  root.add(base, stem, joint, shade, bulb, halo, light);
+  root.userData.lampHandles = { light, bulbMat, haloMat, shadeMat };
+  return root;
+}
+
+// Little wooden side table with the coffee mug (steam puffs spawn from its top).
+function buildMug(H) {
+  const root = new THREE.Group();
+  const wood = deskMat(0x9a6a45, { roughness: 0.8 });
+  const woodDark = deskMat(0x7a5234, { roughness: 0.85 });
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.085 * H, 0.085 * H, 0.016 * H, 24), wood);
+  top.position.y = 0.26 * H;
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02 * H, 0.035 * H, 0.252 * H, 12), woodDark);
+  leg.position.y = 0.126 * H;
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * H, 0.06 * H, 0.012 * H, 20), woodDark);
+  foot.position.y = 0.006 * H;
+  const mugMat = deskMat(0xe9e2d6, { roughness: 0.45 });
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * H, 0.026 * H, 0.058 * H, 20), mugMat);
+  mug.position.y = 0.268 * H + 0.029 * H;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022 * H, 0.0055 * H, 8, 16, Math.PI * 1.25), mugMat);
+  handle.position.set(0.032 * H, 0.268 * H + 0.03 * H, 0);
+  handle.rotation.z = -0.5;
+  const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.026 * H, 20), new THREE.MeshBasicMaterial({ color: 0x4a2c1a }));
+  coffee.rotation.x = -Math.PI / 2;
+  coffee.position.y = 0.268 * H + 0.0585 * H;
+  root.add(top, leg, foot, mug, handle, coffee);
+  root.userData.mugTop = new THREE.Vector3(0, 0.268 * H + 0.062 * H, 0);
+  return root;
+}
+
+// Potted plant: its group is scaled by plantScale (grows slowly over weeks).
+function buildPlant(H) {
+  const root = new THREE.Group();
+  const potMat = deskMat(0xc77b5a);
+  const soilMat = deskMat(0x4a3628);
+  const leafMat = deskMat(0x5fa86b, { roughness: 0.65 });
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.052 * H, 0.036 * H, 0.07 * H, 20), potMat);
+  pot.position.y = 0.035 * H;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.056 * H, 0.056 * H, 0.012 * H, 20), potMat);
+  rim.position.y = 0.07 * H;
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * H, 0.048 * H, 0.008 * H, 20), soilMat);
+  soil.position.y = 0.074 * H;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008 * H, 0.011 * H, 0.16 * H, 10), leafMat);
+  stem.position.y = 0.15 * H;
+  root.add(pot, rim, soil, stem);
+  const leaves = [[0, 0.20, 0.045, 0.4], [0.035, 0.17, 0.04, 0.9], [-0.035, 0.18, 0.04, -0.85], [0.015, 0.24, 0.038, 0.2], [-0.015, 0.13, 0.036, -0.45]];
+  for (let i = 0; i < leaves.length; i++) {
+    const [lx, ly, lr, rot] = leaves[i];
+    const leaf = new THREE.Mesh(_leafGeo, leafMat);
+    leaf.scale.set(lr * H, lr * H * 0.42, lr * H * 0.16);
+    leaf.position.set(lx * H, ly * H, 0.012 * H * (i % 2 ? 1 : -1));
+    leaf.rotation.z = rot;
+    root.add(leaf);
+  }
+  return root;
+}
+
+// Little standing polaroid (a keepsake from your story).
+function buildFrame(H) {
+  const root = new THREE.Group();
+  const white = deskMat(0xf4f1ea, { roughness: 0.6 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.085 * H, 0.10 * H, 0.008 * H), white);
+  body.position.y = 0.056 * H;
+  body.rotation.x = -0.10;
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.064 * H, 0.074 * H), new THREE.MeshBasicMaterial({ color: 0xa9c4e6 }));
+  pic.position.set(0, 0.06 * H, 0.0055 * H);
+  pic.rotation.x = -0.10;
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(0.012 * H, 16), new THREE.MeshBasicMaterial({ color: 0xffe6a8 }));
+  sun.position.set(0.014 * H, 0.077 * H, 0.0064 * H);
+  sun.rotation.x = -0.10;
+  const hill = new THREE.Mesh(new THREE.PlaneGeometry(0.064 * H, 0.022 * H), new THREE.MeshBasicMaterial({ color: 0x7fae8a }));
+  hill.position.set(0, 0.033 * H, 0.0062 * H);
+  hill.rotation.x = -0.10;
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(0.03 * H, 0.03 * H, 0.03 * H), white);
+  stand.position.set(0, 0.012 * H, -0.012 * H);
+  stand.rotation.x = 0.5;
+  root.add(body, pic, sun, hill, stand);
+  return root;
+}
+
+function buildBooks(H) {
+  const root = new THREE.Group();
+  const colors = [0x9a5b5b, 0x5b7a9a, 0x7d8f5a];
+  let y = 0;
+  for (let i = 0; i < colors.length; i++) {
+    const t = 0.022 * H + (i === 0 ? 0.004 * H : 0);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.15 * H - i * 0.012 * H, t, 0.10 * H), deskMat(colors[i], { roughness: 0.8 }));
+    b.position.set((i - 1) * 0.006 * H, y + t / 2, 0);
+    b.rotation.y = (i - 1) * 0.16;
+    root.add(b);
+    y += t;
+  }
+  return root;
+}
+
+function buildShell(H) {
+  const root = new THREE.Group();
+  const mat = deskMat(0xf1d9c0, { roughness: 0.55, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.036 * H, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+  body.scale.set(1.0, 0.75, 1.15);
+  const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.014 * H, 0.003 * H, 6, 16), deskMat(0xd9b89a));
+  swirl.rotation.x = Math.PI / 2;
+  swirl.position.y = 0.005 * H;
+  root.add(body, swirl);
+  return root;
+}
+
+function applyDeskLighting() {
+  const p = desk.props && desk.props.lamp;
+  if (!p) return;
+  const h = p.lampHandles || (p.root && p.root.userData && p.root.userData.lampHandles);
+  if (!h) return;
+  h.light.intensity = 0.22 + lightScale * 0.32;
+  h.bulbMat.color.setHex(lightScale < 0.75 ? 0xffdf9e : 0xfff3d6);
+  h.haloMat.opacity = 0.07 + lightScale * 0.10;
+  h.shadeMat.emissiveIntensity = 0.7 + lightScale * 0.6;
+}
+
+function clearSteam() {
+  for (const s of desk.steam) {
+    desk.group.remove(s.mesh);
+    try { s.mat.dispose(); } catch (e) {}
+  }
+  desk.steam = [];
+}
+
+function rebuildDeskProps() {
+  const H = desk.frameHeight;
+  if (!H) return;
+  const cx = desk.centerX;
+  const fy = desk.floorY;
+  for (const id of DESK_PROP_IDS) {
+    const p = desk.props[id];
+    if (p && p.root) { desk.group.remove(p.root); disposeObject3D(p.root); }
+    delete desk.props[id];
+  }
+  clearSteam();
+  const want = new Set(Array.isArray(desk.config.props) ? desk.config.props : []);
+  // Anchor positions as fractions of her height (kept inside the camera frame).
+  const place = {
+    lamp: [0.31, -0.12], mug: [0.245, 0.05], plant: [-0.31, -0.12],
+    frame: [-0.27, 0.06], books: [-0.20, 0.15], shell: [0.155, 0.16],
+  };
+  for (const id of DESK_PROP_IDS) {
+    if (!want.has(id)) continue;
+    let root = null;
+    if (id === 'lamp') root = buildLamp(H);
+    else if (id === 'mug') root = buildMug(H);
+    else if (id === 'plant') { root = buildPlant(H); root.scale.setScalar(Number(desk.config.plantScale) || 1); }
+    else if (id === 'frame') root = buildFrame(H);
+    else if (id === 'books') root = buildBooks(H);
+    else if (id === 'shell') root = buildShell(H);
+    if (!root) continue;
+    const [px, pz] = place[id] || [0, 0];
+    root.position.set(cx + px * H, fy, pz * H);
+    if (id === 'frame') root.rotation.y = 0.28;
+    if (id === 'books') root.rotation.y = -0.2;
+    desk.group.add(root);
+    desk.props[id] = { root, ...(root.userData || {}) };
+  }
+  applyDeskLighting();
+}
+
+function spawnSteam() {
+  const mug = desk.props.mug;
+  if (!mug || !mug.root || !mug.root.userData.mugTop) return;
+  const H = desk.frameHeight;
+  if (!H) return;
+  const top = mug.root.position.clone().add(mug.root.userData.mugTop);
+  for (let i = 0; i < 6; i++) {
+    if (desk.steam.length >= 18) break;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf2f6ff, transparent: true, opacity: 0, depthWrite: false });
+    const mesh = new THREE.Mesh(_steamGeo, mat);
+    const size = (0.012 + Math.random() * 0.008) * H;
+    mesh.scale.setScalar(size);
+    mesh.position.copy(top);
+    desk.group.add(mesh);
+    desk.steam.push({
+      mesh, mat, size,
+      baseX: top.x + (Math.random() - 0.5) * 0.02 * H,
+      baseY: top.y,
+      age: -i * 0.2,
+      life: 1.5 + Math.random() * 0.5,
+      drift: (Math.random() - 0.5) * 0.05 * H,
+    });
+  }
+}
+
+function animateSteam(dt) {
+  if (!desk.steam.length) return;
+  const H = desk.frameHeight || 1.5;
+  for (let i = desk.steam.length - 1; i >= 0; i--) {
+    const p = desk.steam[i];
+    p.age += dt;
+    if (p.age < 0) { p.mat.opacity = 0; continue; }
+    const k = p.age / p.life;
+    if (k >= 1) {
+      desk.group.remove(p.mesh);
+      try { p.mat.dispose(); } catch (e) {}
+      desk.steam.splice(i, 1);
+      continue;
+    }
+    p.mat.opacity = Math.sin(Math.min(1, k * 2.5) * Math.PI * 0.5) * (1 - k) * 0.42;
+    p.mesh.position.x = p.baseX + p.drift * k + Math.sin(p.age * 3 + i) * 0.006 * H;
+    p.mesh.position.y = p.baseY + k * 0.16 * H;
+    p.mesh.scale.setScalar(p.size * (1 + k * 1.6));
+  }
+}
+
+function loadDeskPet(name) {
+  const pet = desk.pets[name];
+  if (!pet || pet.loaded || pet.loading) return;
+  const url = name === 'mochi' ? '/assets/avatars/MochiPet.vrm' : '/assets/avatars/LumiPet.vrm';
+  pet.loading = true;
+  loader.load(url, (gltf) => {
+    try {
+      const pv = gltf.userData.vrm;
+      if (!pv) { pet.loading = false; return; }
+      try { VRMUtils.removeUnnecessaryVertices(gltf.scene); } catch (e) {}
+      try { if (!pv.meta || pv.meta.metaVersion !== '1') VRMUtils.rotateVRM0(pv); } catch (e) {}
+      pv.scene.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) o.frustumCulled = false; });
+      const box = new THREE.Box3().setFromObject(pv.scene);
+      const size = box.getSize(new THREE.Vector3());
+      const holder = new THREE.Group();
+      holder.add(pv.scene);
+      holder.userData.deskKind = 'pet-' + name;
+      holder.visible = false;
+      desk.group.add(holder);
+      pet.vrm = pv;
+      pet.holder = holder;
+      pet.rawHeight = Math.max(0.01, size.y);
+      pet.rawMinY = box.min.y;
+      pet.loaded = true;
+      pet.loading = false;
+      pet.patT = 0;
+      pet.holder.visible = !!(desk.config.pets && desk.config.pets[name]);
+      placeDeskPet(name);
+      log('desk pet loaded: ' + name + ' (h=' + pet.rawHeight.toFixed(2) + ')');
+    } catch (e) {
+      pet.loading = false;
+      log('desk pet failed: ' + name + ' - ' + (e && e.message));
+    }
+  }, undefined, (err) => {
+    pet.loading = false;
+    log('desk pet load error: ' + name + ' - ' + ((err && err.message) || err));
+  });
+}
+
+function placeDeskPet(name) {
+  const pet = desk.pets[name];
+  if (!pet || !pet.loaded || !pet.holder) return;
+  const H = desk.frameHeight || 1.5;
+  const cx = desk.centerX || 0;
+  const fy = desk.floorY || 0;
+  const s = ((name === 'mochi' ? 0.17 : 0.13) * H) / Math.max(0.001, pet.rawHeight);
+  pet.holder.scale.setScalar(s);
+  if (name === 'mochi') {
+    pet.groundY = fy - pet.rawMinY * s;
+    pet.holder.position.set(cx + 0.17 * H, pet.groundY, 0.11 * H);
+    pet.holder.rotation.set(0, -0.35, 0);
+  } else {
+    pet.baseX = cx - 0.21 * H;
+    pet.baseBottomY = fy + 0.78 * H;
+    pet.baseZ = 0.02 * H;
+    pet.groundY = pet.baseBottomY - pet.rawMinY * s;
+    pet.holder.position.set(pet.baseX, pet.groundY, pet.baseZ);
+  }
+}
+
+function syncDeskPets() {
+  for (const name of ['mochi', 'lumi']) {
+    const pet = desk.pets[name];
+    const on = !!(desk.config.pets && desk.config.pets[name]);
+    if (on) {
+      if (pet.loaded) {
+        if (pet.holder) pet.holder.visible = true;
+        placeDeskPet(name);
+      } else {
+        loadDeskPet(name);
+      }
+    } else if (pet.holder) {
+      pet.holder.visible = false;
+    }
+  }
+}
+
+function syncDesk() {
+  if (!desk.frameHeight || !ready) return;
+  rebuildDeskProps();
+  syncDeskPets();
+}
+
+function animateDesk(dt, t) {
+  const H = desk.frameHeight || 1.5;
+  const plant = desk.props.plant;
+  if (plant && plant.root) plant.root.rotation.z = Math.sin(t * 0.9) * 0.018;
+  animateSteam(dt);
+  const now = performance.now();
+  for (const name of ['mochi', 'lumi']) {
+    const pet = desk.pets[name];
+    if (!pet || !pet.loaded || !pet.holder || !pet.holder.visible) continue;
+    try { pet.vrm.update(dt); } catch (e) {}
+    let hop = 0;
+    if (pet.patT) {
+      const tau = (now - pet.patT) / 1000;
+      if (tau > 0.9) pet.patT = 0;
+      else hop = Math.abs(Math.sin(tau * Math.PI * 2.5)) * Math.exp(-2.2 * tau);
+    }
+    if (name === 'mochi') {
+      const talkBob = speaking ? Math.abs(Math.sin(t * 6)) * 0.004 * H : 0;
+      pet.holder.position.y = pet.groundY + hop * 0.07 * H + talkBob;
+      pet.holder.rotation.z = hop * Math.sin(t * 14) * 0.15;
+      pet.holder.rotation.y = -0.35 + Math.sin(t * 0.5) * 0.1;
+    } else {
+      pet.holder.position.x = pet.baseX + Math.sin(t * 0.45) * 0.045 * H;
+      pet.holder.position.y = pet.groundY + Math.sin(t * 1.15) * 0.035 * H + hop * 0.08 * H;
+      pet.holder.position.z = pet.baseZ + Math.cos(t * 0.35) * 0.02 * H;
+      pet.holder.rotation.y = Math.sin(t * 0.32) * 0.4;
+      pet.holder.rotation.z = Math.sin(t * 0.9) * 0.07 + hop * 0.2;
+    }
+  }
+}
+
+// Which desk prop or pet is under the pointer (null when none)?
+function pickDeskObject(clientX, clientY) {
+  if (!desk.group || !desk.group.children.length) return null;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return null;
+  _deskNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+  _deskNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  _deskRay.setFromCamera(_deskNdc, camera);
+  const hits = _deskRay.intersectObjects(desk.group.children, true);
+  for (const hit of hits) {
+    let obj = hit.object;
+    while (obj && obj !== desk.group) {
+      if (obj.userData && obj.userData.deskKind) return obj.userData.deskKind;
+      obj = obj.parent;
+    }
+  }
+  return null;
+}
+
+function handleDeskPick(kind) {
+  if (kind === 'lamp') {
+    // Click the desk lamp -> cycle the Lighting presets (main owns & persists it).
+    if (desktop && desktop.deskAction) desktop.deskAction('lamp-cycle');
+    else {
+      const presets = [0.55, 0.8, 1.0, 1.2, 1.3];
+      let next = presets[0];
+      for (const v of presets) { if (v > lightScale + 0.01) { next = v; break; } }
+      lightScale = next;
+      applyLightScale();
+    }
+    log('desk lamp clicked');
+    return true;
+  }
+  if (kind && kind.startsWith('pet-')) {
+    const name = kind.slice(4);
+    const pet = desk.pets[name];
+    if (pet && pet.loaded) {
+      pet.patT = performance.now();
+      log('pet pat: ' + name);
+    }
+    return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -975,6 +1437,7 @@ function frame(now) {
   animateMood(dt);
   animateMouth(dt);
   if (vrm) vrm.update(dt);
+  animateDesk(dt, elapsed);
   applyOrbit(dt);
 
   renderer.render(scene, camera);
@@ -2616,6 +3079,14 @@ function startDrag(e) {
   // Only the avatar itself is draggable (it's the only thing on screen).
   // interactive was set by the frame hit-test, so no alpha sample is needed here.
   if (!interactive) return;
+  // Desk props and roommates are clickable: the lamp cycles Lighting, a pet
+  // gets a little hop - neither should start a window drag.
+  const deskHit = pickDeskObject(e.clientX, e.clientY);
+  if (deskHit) {
+    e.preventDefault();
+    handleDeskPick(deskHit);
+    return;
+  }
   e.preventDefault();
   // A quick, nearly-still tap on her head is a head pat (decided on pointerup).
   patCandidate = headHit(e.clientX, e.clientY) ? { t: performance.now(), x: e.clientX, y: e.clientY } : null;

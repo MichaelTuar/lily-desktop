@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Chatterbox Turbo driver for the Lily desktop app.
+"""Chatterbox Turbo / Nano driver for the Lily desktop app.
 
 Speaks the same JSON-line protocol as tts_worker.py (one request per line on
 stdin, one JSON response per line on stdout). Custom voices are audio clips in
 the `voices/` folder; the clip is used as the voice-cloning reference audio
 (``audio_prompt_path``).
+
+Mode: LILY_CHATTERBOX_NANO=1 selects Chatterbox Nano (110M, same architecture,
+smaller GPT2_small backbone + t3_nano_v1 weights); unset = Chatterbox Turbo
+(350M). Each engine runs in its own worker process, so both can coexist.
 """
 
 import base64
@@ -20,6 +24,11 @@ ROOT = Path(__file__).resolve().parent.parent
 VOICES_DIR = Path(os.environ.get("LILY_VOICES_DIR") or (ROOT / "voices"))
 
 MAX_TEXT_CHARS = 1500
+
+# Chatterbox Nano (110M) vs Turbo (350M): same class/architecture, nano=True
+# loads the smaller GPT2_small backbone + t3_nano_v1 from ResembleAI/chatterbox-nano.
+NANO = os.environ.get("LILY_CHATTERBOX_NANO", "").strip().lower() in ("1", "true", "yes", "nano")
+MODE_LABEL = "Nano" if NANO else "Turbo"
 
 _tts = None
 
@@ -70,8 +79,8 @@ def ensure_model():
 
     device = resolve_device()
     started = time.time()
-    _tts = ChatterboxTurboTTS.from_pretrained(device=device)
-    log(f"Chatterbox Turbo loaded in {time.time() - started:.2f}s on device={device} (sr={_tts.sr})")
+    _tts = ChatterboxTurboTTS.from_pretrained(device=device, nano=NANO)
+    log(f"Chatterbox {MODE_LABEL} loaded in {time.time() - started:.2f}s on device={device} (sr={_tts.sr})")
     return _tts
 
 
@@ -145,9 +154,9 @@ def handle(req):
     if cmd == "ping":
         try:
             ensure_model()
-            return {"id": req.get("id"), "ok": True, "engine": "chatterbox", "loaded": True}
+            return {"id": req.get("id"), "ok": True, "engine": "chatterbox", "variant": MODE_LABEL.lower(), "loaded": True}
         except Exception as exc:
-            return {"id": req.get("id"), "ok": False, "error": f"Chatterbox Turbo not ready: {exc}"}
+            return {"id": req.get("id"), "ok": False, "error": f"Chatterbox {MODE_LABEL} not ready: {exc}"}
     raise RuntimeError("Unknown command: " + str(cmd))
 
 

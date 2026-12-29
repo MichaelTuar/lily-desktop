@@ -14,14 +14,15 @@
 #    Home Wi-Fi       : https://<this PC's LAN IP>:3443  (encrypted fallback)
 #
 #  How to run:
-#    double-click "Start Lily Phone.bat" in this folder (does exactly that), or:
-#    powershell -NoProfile -ExecutionPolicy Bypass -File "E:\Projects\lily-desktop\start-lily-phone.ps1"
+#    double-click "Start Lily Phone.bat" in the project folder (does exactly that), or:
+#    powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\start-lily-phone.ps1"
 #
 #  Same quit order as always: Quit Lily -> Ctrl+C in the backend window and
 #  WAIT for the prompt -> close window. "Stop Lily" works the same too.
 # ============================================================================
 
-$root = if ($PSScriptRoot) { $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
+# This script lives in scripts\ - the project root is one folder up.
+$root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
 $backendDir = Join-Path $root 'backend'
 $healthUrl = 'http://127.0.0.1:3001/api/health'
 $httpsPort = 3443
@@ -146,7 +147,7 @@ Write-Host ''
 # If a USB-tethered phone adapter is up and Windows marked its network Public,
 # the phone cannot reach HTTPS 3443 over the cable. docked-network.ps1 switches
 # ONLY that adapter to Private (one UAC prompt). No adapter -> no-op, no prompt.
-$dockedHelper = Join-Path $PSScriptRoot 'scripts\docked-network.ps1'
+$dockedHelper = Join-Path $PSScriptRoot 'docked-network.ps1'
 if (Test-Path -LiteralPath $dockedHelper) {
   try { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $dockedHelper } catch { }
   Write-Host ''

@@ -64,7 +64,17 @@ body {
   max-width: 100px;
 }
 
-#chat-settings-toggle {
+/* Gear (settings) on top, ✨ (Lily's extras) right under it. */
+#chat-header-buttons {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+#chat-settings-toggle,
+#chat-extras-toggle {
   flex: 0 0 auto;
   width: 24px;
   height: 24px;
@@ -76,16 +86,18 @@ body {
   color: #e8ecf5;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 4px;
-  font: 14px/1 "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif;
+  font: 14px/1 "Segoe UI Symbol", "Segoe UI Emoji", "Segoe UI", system-ui, sans-serif;
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
 
-#chat-settings-toggle:hover {
+#chat-settings-toggle:hover,
+#chat-extras-toggle:hover {
   background: rgba(255, 255, 255, 0.2);
 }
 
-#chat-settings-toggle.open {
+#chat-settings-toggle.open,
+#chat-extras-toggle.open {
   background: rgba(120, 170, 255, 0.35);
   border-color: rgba(120, 170, 255, 0.7);
 }
@@ -241,11 +253,11 @@ body {
    --------------------------------------------------------------------------- */
 #chat-settings {
   position: absolute;
-  top: 34px;
+  top: 66px;
   left: 10px;
   right: 10px;
   z-index: 20;
-  max-height: calc(100% - 46px);
+  max-height: calc(100% - 78px);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 8px 9px;
@@ -628,4 +640,629 @@ body {
 #chat-send:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* ===========================================================================
+   Lily's extras (✨ button under the gear): notes, rain, desk, study, doodles,
+   keepsakes. Everything lives inside the chat panel - no new desktop windows
+   and nothing added to the right-click menu.
+   =========================================================================== */
+#extras-panel {
+  position: absolute;
+  top: 66px;
+  left: 10px;
+  right: 10px;
+  z-index: 22;
+  max-height: calc(100% - 78px);
+  display: flex;
+  flex-direction: column;
+  background: rgba(16, 21, 36, 0.985);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  font: 11px/1.35 "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+}
+
+#extras-panel.hidden {
+  display: none;
+}
+
+#extras-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 6px 6px 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.extras-tab {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cdd6ea;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  font: 10.5px/1.2 "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.extras-tab:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.extras-tab.active {
+  background: rgba(120, 170, 255, 0.34);
+  border-color: rgba(120, 170, 255, 0.75);
+  color: #ffffff;
+}
+
+#extras-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 9px 10px;
+}
+
+#extras-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+#extras-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+.extras-panel-section.hidden {
+  display: none;
+}
+
+.extras-title {
+  margin: 8px 0 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #a9b8d6;
+}
+
+.extras-title:first-child {
+  margin-top: 0;
+}
+
+.extras-free {
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: rgba(158, 206, 106, 0.2);
+  color: #b9e08d;
+  font-size: 9px;
+  letter-spacing: 0.3px;
+  text-transform: none;
+}
+
+.extras-note {
+  margin: 5px 0 6px;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #aab6cc;
+}
+
+.extras-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 3px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.extras-check:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.extras-check input {
+  margin: 2px 0 0;
+  flex: 0 0 auto;
+  accent-color: #7aa8ff;
+}
+
+.extras-check span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.extras-check b {
+  font-weight: 600;
+  color: #eef2fb;
+}
+
+.extras-check small {
+  font-size: 10px;
+  line-height: 1.3;
+  color: #aab6cc;
+}
+
+.extras-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0;
+  min-width: 0;
+}
+
+.extras-btn {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+  font: 11px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.extras-btn:hover:not(:disabled) {
+  background: rgba(120, 170, 255, 0.3);
+}
+
+.extras-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.extras-btn.wide {
+  width: 100%;
+  margin: 2px 0 4px;
+}
+
+.extras-row input[type="text"],
+#extras-panel textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font: 11.5px/1.35 "Segoe UI", system-ui, sans-serif;
+  outline: none;
+}
+
+#extras-panel textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 40px;
+  margin: 4px 0;
+}
+
+.extras-row input[type="text"]:focus,
+#extras-panel textarea:focus {
+  border-color: rgba(120, 170, 255, 0.65);
+}
+
+.extras-doc-name {
+  font-size: 10.5px;
+  color: #aab6cc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.extras-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 6px;
+}
+
+.extras-chip {
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cdd6ea;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  font: 10.5px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.extras-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.extras-chip.active {
+  background: rgba(120, 170, 255, 0.34);
+  border-color: rgba(120, 170, 255, 0.75);
+  color: #ffffff;
+}
+
+.extras-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+  font-size: 10.5px;
+  color: #cdd6ea;
+}
+
+.extras-slider-row span {
+  flex: 0 0 auto;
+  min-width: 64px;
+}
+
+.extras-slider-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #7aa8ff;
+  height: 14px;
+}
+
+.extras-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 2px 0 4px;
+}
+
+.extras-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 2px;
+}
+
+/* ---- Study: Read with me ---- */
+.reader-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 0;
+}
+
+.reader-controls button {
+  flex: 0 0 auto;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e8ecf5;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+  font: 12px "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.reader-controls button:hover:not(:disabled) {
+  background: rgba(120, 170, 255, 0.3);
+}
+
+.reader-controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#reader-play.playing {
+  background: rgba(120, 170, 255, 0.4);
+  border-color: rgba(120, 170, 255, 0.8);
+}
+
+#reader-progress {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: #aab6cc;
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-text {
+  max-height: 92px;
+  overflow-y: auto;
+  margin: 5px 0;
+  padding: 6px 7px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  font: 11px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: #dbe4f5;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+/* ---- Doodles: sketchbook ---- */
+.sketchbook-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 5px;
+  margin: 5px 0;
+}
+
+.sketch-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 3px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  color: #ffe6a8;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sketch-item:hover {
+  background: rgba(120, 170, 255, 0.22);
+}
+
+.sketch-item .sketch-caption {
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: #cdd6ea;
+  text-align: center;
+  word-break: break-word;
+}
+
+.sketch-item .sketch-date {
+  font-size: 8.5px;
+  color: #8fa0bd;
+}
+
+.sketchbook-empty {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  color: #8fa0bd;
+  padding: 4px 0;
+}
+
+/* ---- Keepsakes: Question Jar + diary replies ---- */
+.jar-question {
+  margin: 2px 0 5px;
+  padding: 6px 8px;
+  background: rgba(255, 224, 130, 0.1);
+  border: 1px solid rgba(255, 224, 130, 0.3);
+  border-radius: 6px;
+  font: 12px/1.4 "Segoe UI", system-ui, sans-serif;
+  color: #ffeec2;
+}
+
+.jar-history {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 6px;
+  max-height: 88px;
+  overflow-y: auto;
+}
+
+.jar-history-item {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #b9c5db;
+  padding: 2px 4px;
+  border-left: 2px solid rgba(255, 224, 130, 0.35);
+}
+
+.jar-history-item b {
+  color: #aab6cc;
+  font-weight: 600;
+}
+
+.diary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 6px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.diary-entry {
+  padding: 6px 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+}
+
+.diary-entry .diary-date {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #a9b8d6;
+  margin-bottom: 2px;
+}
+
+.diary-entry .diary-line {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #e4ebf7;
+  user-select: text;
+}
+
+.diary-entry .diary-reply-row {
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+  margin-top: 5px;
+}
+
+.diary-entry textarea {
+  flex: 1 1 auto;
+  min-height: 30px;
+  margin: 0;
+  font-size: 10.5px;
+}
+
+/* ===========================================================================
+   Sticky notes layer (pinned above the chat)
+   =========================================================================== */
+#notes-tray {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 6px 0 0;
+  max-height: 118px;
+  overflow-y: auto;
+}
+
+#notes-tray.hidden {
+  display: none;
+}
+
+.sticky-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 4px 5px 4px 7px;
+  background: rgba(255, 232, 150, 0.13);
+  border: 1px solid rgba(255, 224, 130, 0.38);
+  border-radius: 5px 5px 5px 2px;
+  color: #fff0c4;
+  font: 11px/1.35 "Segoe UI", system-ui, sans-serif;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.sticky-note.routine {
+  background: rgba(120, 170, 255, 0.16);
+  border-color: rgba(120, 170, 255, 0.45);
+  color: #e4eeff;
+}
+
+.sticky-note.loop {
+  background: rgba(158, 206, 106, 0.13);
+  border-color: rgba(158, 206, 106, 0.38);
+  color: #e4f4d2;
+}
+
+.sticky-note .sticky-icon {
+  flex: 0 0 auto;
+  font-size: 10px;
+  opacity: 0.85;
+  margin-top: 1px;
+}
+
+.sticky-note .sticky-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+  user-select: text;
+}
+
+.sticky-note button {
+  flex: 0 0 auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  font: 10px/1 "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.sticky-note button:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.sticky-note button.done:hover {
+  background: rgba(158, 206, 106, 0.4);
+}
+
+.sticky-note button.dismiss:hover {
+  background: rgba(221, 107, 95, 0.4);
+}
+
+/* ===========================================================================
+   Doodle stickers in bubbles + the doodle picker beside "+"
+   =========================================================================== */
+#chat-messages .msg .msg-doodle {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  margin: 1px 3px 1px 0;
+  color: #ffe6a8;
+}
+
+#chat-messages .msg.user .msg-doodle {
+  color: #dbe9ff;
+}
+
+#chat-messages .msg .msg-time {
+  display: block;
+  margin-top: 2px;
+  font-size: 9px;
+  line-height: 1.2;
+  opacity: 0.5;
+  text-align: right;
+  white-space: nowrap;
+  user-select: none;
+}
+
+#chat-messages .msg-timestamp-off .msg-time {
+  display: none;
+}
+
+#chat-doodle {
+  flex: 0 0 auto;
+  min-width: 24px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffe6a8;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  font: 13px/1.15 "Segoe UI Symbol", "Segoe UI Emoji", "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+#chat-doodle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#chat-doodle.open {
+  background: rgba(120, 170, 255, 0.32);
+  border-color: rgba(120, 170, 255, 0.7);
+}
+
+#doodle-picker {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 46px;
+  z-index: 24;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 3px;
+  padding: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+  background: rgba(16, 21, 36, 0.985);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+
+#doodle-picker.hidden {
+  display: none;
+}
+
+.doodle-pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffe6a8;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.doodle-pick:hover {
+  background: rgba(120, 170, 255, 0.3);
 }

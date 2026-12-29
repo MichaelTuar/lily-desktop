@@ -35,6 +35,13 @@ A running record of what changed in Lily Desktop. Newest at the top.
   `erase-lily-memories.ps1`). Each moved script computes `$root` as the parent of `$PSScriptRoot`;
   `.bat` wrappers call `%~dp0scripts\<name>.ps1`. `stop-lily.ps1` now also closes the backend's
   `cmd.exe /k node server.js` parent window (it used to leave the window open).
+- **Start Lily.bat first-launch fix:** the launcher now opens the Electron app itself with the project
+  folder as an absolute app path, waits and verifies that an Electron process from this folder is
+  actually alive, falls back to `npm start` if the direct launch did not catch, and otherwise exits 1
+  with a clear message (so Start Lily.bat pauses) instead of printing "[ok] Lily launched." On a
+  fresh PC the old bare `Start-Process electron.exe ... '.'` could silently do nothing, leaving a
+  new user with only the backend window and no avatar window. Same hardened launch block in
+  `scripts\start-lily-phone.ps1`.
 - **Security suite:** still **78 passed, 0 failed, 0 skipped, 78 checks**; the static hardening
   check now also asserts the root has no `.ps1` files, every `.bat` points into `scripts\`, the
   moved scripts resolve `$root` correctly, and the fresh-PC setup helpers/STT freeze stay intact.

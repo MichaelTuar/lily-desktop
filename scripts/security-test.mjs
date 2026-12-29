@@ -1552,7 +1552,13 @@ async function main() {
     assert.ok(!/from_pretrained\([^)]*nano\s*=/.test(cbWorker), 'tts_chatterbox.py must not pass nano= to stock chatterbox-tts (v1.0.0 baseline)');
     const ttsSrc = fs.readFileSync(path.join(ROOT, 'backend', 'tts.js'), 'utf8');
     assert.ok(!ttsSrc.includes('chatterbox-nano'), 'tts.js must not register the experimental nano engine in the clean v1.0.0 build');
-    return 'npm test → scripts/security-test.mjs; root .bat-only + scripts\\ layout; fresh-PC setup helpers sane; stock-Chatterbox-compatible worker';
+    // Launchers must open the Electron app themselves, verify it started, and fall back to npm start.
+    for (const f of ['start-lily.ps1', 'start-lily-phone.ps1']) {
+      const src = fs.readFileSync(path.join(ROOT, 'scripts', f), 'utf8');
+      assert.ok(src.includes('function Get-LilyElectron') && src.includes("'npm start'") && src.includes('if (-not $started)'),
+        `${f}: must verify the Electron launch and fall back to npm start (first-time launch fix)`);
+    }
+    return 'npm test → scripts/security-test.mjs; root .bat-only + scripts\\ layout; fresh-PC setup helpers sane; stock-Chatterbox-compatible worker; launchers verify app + fall back to npm start';
   });
 
   if (fs.existsSync(path.join(POCKET_ROOT, 'app', 'src', 'main'))) {

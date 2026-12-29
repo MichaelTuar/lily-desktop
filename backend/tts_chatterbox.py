@@ -79,7 +79,14 @@ def ensure_model():
 
     device = resolve_device()
     started = time.time()
-    _tts = ChatterboxTurboTTS.from_pretrained(device=device, nano=NANO)
+    if NANO:
+        # Nano only exists in upstream chatterbox with nano support (the
+        # ResembleAI master copy / a package that exposes NANO_REPO_ID).
+        _tts = ChatterboxTurboTTS.from_pretrained(device=device, nano=True)
+    else:
+        # Plain Turbo call: keeps Turbo working with stock PyPI chatterbox-tts
+        # 0.1.7, whose from_pretrained(device) does NOT accept a `nano` kwarg.
+        _tts = ChatterboxTurboTTS.from_pretrained(device=device)
     log(f"Chatterbox {MODE_LABEL} loaded in {time.time() - started:.2f}s on device={device} (sr={_tts.sr})")
     return _tts
 

@@ -1,7 +1,8 @@
 # Lily Desktop v1.1.0 — Lily's Extras
 
 > **DRAFT — local WIP, not published.** GitHub stays on v1.0.0 until the owner approves.
-> Comic drafts live in `docs/comics/` (final art can be redrawn as SVG at ship time).
+> Comics for this release live in `docs/comics/` (**The Lily Pitch Meeting — Issue #2** and
+> **Bug Fixes (With Receipts) — Issue R1**).
 
 **What if Lily got a bunch of stuff she didn't need, and the assistant had a small panic attack?**
 It's here. She's fine. Mostly.
@@ -87,8 +88,6 @@ right-click menu) opens **Lily's Extras**: Notes / Rain / Cosmetic / Study / Doo
 ---
 
 ## 🧾 Blunder Log — Beta Test (With Receipts)
-
-*(original strip — `docs/comics/blunder-log.svg`)*
 
 Real notes from the owner beta-testing the feature build, and what changed:
 

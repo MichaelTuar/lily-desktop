@@ -80,8 +80,6 @@ right-click menu) opens **Lily's Extras**: Notes / Rain / Cosmetic / Study / Doo
 - **Honesty rule** added to the persona starter text and both Modelfiles (+ a false-premise
   example). Existing installs: rebuild a Modelfile model with
   `ollama create lily-g4b -f Modelfile.lily-g4b`.
-- **Hangout preview (local, still a preview)** — loopback-only 360° room viewer at `/hangout` with
-  per-room procedural ambience (off by default). Avatar/voice/controller come later.
 - **Chatterbox Nano** — optional small test engine (only appears if installed; fresh installs
   still get Chatterbox Turbo + PocketTTS). Turbo stays the main voice.
 
@@ -152,10 +150,8 @@ Fixed since v1.0.0 — found by the boss, fixed and published for real:
   than open a plaintext LAN door), token-gated pinned HTTPS, Origin/Host guard, 415 gate on
   writes, 401 wall on all API endpoints, allowlists for markers and doodle ids, size caps on
   every store, content-blind logs, CR/LF log-injection guard. No third-party security packages.
-- **Honest limits:** Hangout is a preview (room viewer + ambience only). Chatterbox Nano is only
-  there if you installed it yourself. Read with me needs a TTS voice (not "Off"). Doodles are
-  SVG shapes, not generated pictures. Hangout room ambience still uses the older simple noise
-  mix for now.
+- **Honest limits:** Chatterbox Nano is only there if you installed it yourself. Read with me
+  needs a TTS voice (not "Off"). Doodles are SVG shapes, not generated pictures.
 
 ---
 

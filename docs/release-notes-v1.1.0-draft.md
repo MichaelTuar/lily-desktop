@@ -1,7 +1,7 @@
 # Lily Desktop v1.1.0 — Lily's Extras
 
 > **DRAFT — local WIP, not published.** GitHub stays on v1.0.0 until the owner approves.
-> Comic placeholders (`docs/comics/*.svg`) get drawn at ship time.
+> Comic drafts live in `docs/comics/` (final art can be redrawn as SVG at ship time).
 
 **What if Lily got a bunch of stuff she didn't need, and the assistant had a small panic attack?**
 It's here. She's fine. Mostly.
@@ -10,7 +10,7 @@ It's here. She's fine. Mostly.
 
 ## 🎬 The Lily Pitch Meeting — Issue #2: "v1.1.0"
 
-*(original comic strip — `docs/comics/issue-02-pitch-meeting.svg`)*
+*(original comic strip — `docs/comics/issue-02-pitch-meeting.webp`)*
 
 > **Panel 1** — Boss Mikey: "We need ideas for the next Lily update. What've we got?"
 > **Panel 2** — Yes-man A: "What if Lily monitors your battery, disk space and running apps?"
@@ -24,14 +24,15 @@ It's here. She's fine. Mostly.
 > pulling up a whiteboard: *"…fine. BUT every marker gets an allowlist, every store gets a size
 > cap, every endpoint sits behind the same 401 wall + Origin guard + 415 gate, and nothing logs
 > content."*
-> **Panel 6** — Assistant, now excited, whiteboard full of sticky notes and doodles: *"Okay so —
-> sticky-note layer that reads the Remind-Me list… procedural rain, a generated lo-fi radio track,
-> café chatter with actual vowels… Cosmetic drawer off by default… player bar with 5-second
-> skips… Question Jar → 'Our Year with Lily.'"*
+> **Panel 6** *(numbered "5" on purpose — see the joke)* — Assistant, huge forced grin while
+> crying anime tears, whiteboard full of sticky notes and doodles: *"I'll get on it right now,
+> boss… this guy's gonna work me to death HELP. Fun fact: I bet he didn't even check this —
+> 'cause panel 5 is written twice haha."*
 > **Panel 7** — Boss: "That's brilliant. Let's do it." Assistant quietly: *"…I'm already writing
 > the tests."*
-> **Panel 8** — Beta test. Boss: "Lamp crackle sounds like wind." Assistant: "…renamed it Wind."
-> Both thumbs-up; Lily doodles a star.
+> **Panel 8** — Beta test. Boss, scared with both hands up: "This is great, but I think I found
+> an issue — lamp crackle sounds like the wind?" Assistant, angry: *"After I fix these bugs, NO
+> MORE, Michael!"* Chibi Lily (VRM look: pink hair, pink eyes, pink hoodie) doodles a star.
 
 ---
 

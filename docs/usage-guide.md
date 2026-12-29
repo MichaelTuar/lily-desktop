@@ -250,6 +250,10 @@ TTS ENGINES (WHICH ENGINE SPEAKS LILY'S REPLIES):
   giggle audio is skipped too. Setup still installs the engines - this is just
   the switch. The reply mute toggle shows "Off" while the engine is Off; pick
   PocketTTS or Chatterbox again whenever you want her to talk.
+- **Chat text size (accessibility):** in the same gear settings panel, the
+  "Chat text size" row has - and + buttons (10-22 px, default 13 px) plus
+  Reset. It resizes conversation bubbles and the message box; the choice is
+  remembered on this PC.
 - PocketTTS is the bundled engine (assets\voice-engine). Chatterbox Turbo is
   optional and needs its Python packages installed first:
   - Chatterbox Turbo: run setup-lily.bat and answer Yes to the GPU voice

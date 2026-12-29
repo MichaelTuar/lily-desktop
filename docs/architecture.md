@@ -566,6 +566,11 @@ Owner beta-tested the feedback-pass build. Changes:
   guarantee; content-blind logs unchanged. PERSONA_EXAMPLE, Modelfile.lily-g4b and
   Modelfile.partner-qwen4 "Be honest" line extended with the strange/impossible-claims example.
   Security test D26 doodle check also asserts the guardrail is in system.
+- Chat text size (accessibility): gear settings row with − / + / Reset buttons (#chat-text-minus,
+  #chat-text-plus, #chat-text-reset, label #chat-text-size-label), 10–22 px default 13 px,
+  saved in localStorage lily.chat.textSize. extras.js applyChatTextSize() sets the CSS custom
+  property --chat-msg-size on #chat; chat.css uses it for #chat-messages .msg, --chat-msg-size
+  in #chat-input font, and scaled .msg-time. Buttons disable at min/max.
 - Parked ideas from this pass (not built): once-a-day Lily self-doodle shared to sketchbook +
   diary; offline Read with me audio export (thinking: data/reading.json already stores the
   document text locally, so an export adds a local derived audio copy - same at-rest class as

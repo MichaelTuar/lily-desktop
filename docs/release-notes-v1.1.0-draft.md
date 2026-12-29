@@ -83,6 +83,9 @@ right-click menu) opens **Lily's Extras**: Notes / Rain / Cosmetic / Study / Doo
 - **Voice engine: Off** — new top choice in the Voice engine dropdown frees VRAM/RAM (no TTS
   worker started; preview and replies short-circuit to text).
 - **Message timestamps** in desktop chat, on by default (restored history included).
+- **Chat text size (accessibility)** — gear settings now has a **Chat text size** row with
+  **− / +** buttons (10–22 px, default 13 px) and Reset, so conversation bubbles and the
+  message box can be made bigger or smaller to suit your eyes. Saved on this PC.
 - **Honesty rule + always-on guardrail** — the persona starter text and both Modelfiles now
   say to question strange or impossible claims ("whales on the moon", a made-up phone feature)
   instead of playing along or inventing facts, and the backend attaches a short **honesty
@@ -116,6 +119,7 @@ Real notes from the owner beta-testing the feature build, and what changed:
 | "Where's the bookmark? I want notes at a timestamp." | **Bookmarks** beside Chat about this — timestamped notes, jump or delete |
 | "Parallel Play fights Free Spirit and clutters the UI." | Removed Parallel Play; Journaling pose stays on the right-click Pose menu |
 | "Journaling hands still look too high." | Lowered them into her lap (for real this time) |
+| "Chat text is small — accessibility users need bigger text." | Gear settings now has **Chat text size − / + / Reset** (10–22 px) for bubbles and the input box |
 | "Remember: no billion features." | …anyway. |
 
 ---

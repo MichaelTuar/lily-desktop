@@ -30,8 +30,14 @@ const PREF = {
   ambience: 'lily.extras.ambience',
   lilyDoodles: 'lily.extras.lilyDoodles',
   chatTheme: 'lily.chat.theme',
+  chatTextSize: 'lily.chat.textSize',
   deskFallback: 'lily.extras.deskFallback',
 };
+
+// Accessibility: chat conversation text size (px), stored per PC.
+const CHAT_TEXT_DEFAULT = 13;
+const CHAT_TEXT_MIN = 10;
+const CHAT_TEXT_MAX = 22;
 
 // "Decorate chat" presets. The default blue/black is always first; custom
 // colors from the color wheels are saved separately (localStorage).
@@ -118,11 +124,15 @@ export function initExtras(api) {
   const themeAccentEl = $('theme-accent');
   const themeResetBtn = $('theme-reset');
   const themeStatusEl = $('theme-status');
+  const chatTextMinusBtn = $('chat-text-minus');
+  const chatTextPlusBtn = $('chat-text-plus');
+  const chatTextResetBtn = $('chat-text-reset');
+  const chatTextSizeLabel = $('chat-text-size-label');
   const readerBookmarksBtn = $('reader-bookmarks-btn');
-const readerBookmarksEl = $('reader-bookmarks');
-const readerBmNoteEl = $('reader-bm-note');
-const readerBmAddBtn = $('reader-bm-add');
-const readerBmListEl = $('reader-bm-list');
+  const readerBookmarksEl = $('reader-bookmarks');
+  const readerBmNoteEl = $('reader-bm-note');
+  const readerBmAddBtn = $('reader-bm-add');
+  const readerBmListEl = $('reader-bm-list');
   const readerPickBtn = $('reader-pick');
   const readerFileInput = $('reader-file-input');
   const readerDocNameEl = $('reader-doc-name');
@@ -662,6 +672,37 @@ const readerBmListEl = $('reader-bm-list');
     if (themeAccentEl) themeAccentEl.addEventListener('input', () => saveTheme({ bg: themeBgEl ? themeBgEl.value : chatTheme.bg, accent: themeAccentEl.value }));
     if (themeResetBtn) themeResetBtn.addEventListener('click', () => saveTheme({ ...DEFAULT_THEME }, 'Back to default blue/black.'));
     syncThemeUi();
+  }
+
+  // --- Accessibility: chat text size (+ / - in the gear settings) -----------
+  let chatTextSize = CHAT_TEXT_DEFAULT;
+
+  function applyChatTextSize(px) {
+    const v = Math.max(CHAT_TEXT_MIN, Math.min(CHAT_TEXT_MAX, Math.round(Number(px) || CHAT_TEXT_DEFAULT)));
+    chatTextSize = v;
+    const chatEl = document.getElementById('chat');
+    if (chatEl) chatEl.style.setProperty('--chat-msg-size', v + 'px');
+    if (chatTextSizeLabel) chatTextSizeLabel.textContent = v + ' px';
+    if (chatTextMinusBtn) chatTextMinusBtn.disabled = v <= CHAT_TEXT_MIN;
+    if (chatTextPlusBtn) chatTextPlusBtn.disabled = v >= CHAT_TEXT_MAX;
+    return v;
+  }
+
+  function saveChatTextSize(px) {
+    const v = applyChatTextSize(px);
+    storeSet(PREF.chatTextSize, String(v));
+  }
+
+  function loadChatTextSize() {
+    const saved = Number(storeGet(PREF.chatTextSize));
+    applyChatTextSize(Number.isFinite(saved) && saved > 0 ? saved : CHAT_TEXT_DEFAULT);
+  }
+
+  function buildTextSizeUi() {
+    loadChatTextSize();
+    if (chatTextMinusBtn) chatTextMinusBtn.addEventListener('click', () => saveChatTextSize(chatTextSize - 1));
+    if (chatTextPlusBtn) chatTextPlusBtn.addEventListener('click', () => saveChatTextSize(chatTextSize + 1));
+    if (chatTextResetBtn) chatTextResetBtn.addEventListener('click', () => saveChatTextSize(CHAT_TEXT_DEFAULT));
   }
 
   function propInputs() {
@@ -1663,6 +1704,7 @@ const readerBmListEl = $('reader-bm-list');
   // =========================================================================
   loadTheme();
   buildThemeUi();
+  buildTextSizeUi();
   buildAmbienceUi();
   restoreAmbience();
   syncAmbienceUi();

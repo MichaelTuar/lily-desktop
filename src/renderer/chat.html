@@ -61,6 +61,15 @@
         <select id="tts-engine-select" title="Which offline TTS engine Lily uses to speak replies"></select>
       </label>
       <div id="tts-engine-status" class="settings-note"></div>
+      <div class="settings-title">Chat text size</div>
+      <div class="setting-row text-size-row">
+        <span class="setting-text"><b>Conversation text</b></span>
+        <button id="chat-text-minus" type="button" title="Smaller chat text" aria-label="Decrease chat text size">−</button>
+        <span id="chat-text-size-label" class="text-size-label" aria-live="polite">13 px</span>
+        <button id="chat-text-plus" type="button" title="Bigger chat text" aria-label="Increase chat text size">+</button>
+        <button id="chat-text-reset" type="button" title="Back to the default chat text size">Reset</button>
+      </div>
+      <div class="settings-note">Bigger or smaller text for the conversation bubbles and message box (10–22 px). Saved on this PC for accessibility.</div>
     </div>
 
     <!-- Lily's extras: everything new lives here (opened by the keepsake-drawer

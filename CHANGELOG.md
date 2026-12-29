@@ -23,6 +23,9 @@ A running record of what changed in Lily Desktop. Newest at the top.
   - **Bookmarks** button beside Chat about this: add timestamped notes (optional text), jump to a
     bookmark, or delete it. Saved per document in `data/reading.json` (≤100 bookmarks, ≤200-char
     note, time/chunk clamped); auto-place bookmark still resumes where you stopped.
+- **Chat text size (accessibility):** gear settings → "Chat text size" row with − / + / Reset
+  (10–22 px, default 13 px), resizes conversation bubbles, timestamps and the message box;
+  saved in localStorage (`lily.chat.textSize`).
 - **Honesty guardrail (always on):** backend now prepends a short guardrail to the system field
   for every model/persona — never invent facts, features or memories to agree with a false
   premise ("whales on the moon", a made-up phone feature); say you're confused / don't think

@@ -190,7 +190,7 @@ If a required program is missing, `setup-lily.bat` prints the exact install comm
 
 ### 1. Desktop first — get the files and double-click `setup-lily.bat`
 **Get the files:** on the GitHub repo page, open **Releases** (right sidebar) and download
-**`lily-desktop-v1.1.0.zip`** — or use the green **Code** button → **Download ZIP**, or
+**`lily-desktop-v1.0.0.zip`** — or use the green **Code** button → **Download ZIP**, or
 `git clone`. Extract it to a folder (for example `lily-desktop`); if you also want the
 phone app, keep the `lily-pocket` folder next to it (siblings in the same parent folder).
 Then double-click **`setup-lily.bat`** inside `lily-desktop`.
@@ -207,7 +207,7 @@ printed in plain English, and re-running it is safe (finished steps are kept or 
 The large model files are gitignored and downloaded by setup, never stored in the repo.
 
 ### 2. Start Lily on the PC
-Double-click **`Start Lily.bat`** (it runs `start-lily.ps1` for you). It starts the backend and opens Lily
+Double-click **`Start Lily.bat`** (it runs `scripts\start-lily.ps1` for you). It starts the backend and opens Lily
 (your VRM + chat box). On first run, pick your avatar/model/voice from the right-click
 menu. If you also want Lily on your phone, use **`Start Lily Phone.bat`** instead — it opens
 the same desktop app plus the encrypted phone door.
@@ -258,21 +258,22 @@ ollama create lily-g4b -f Modelfile.lily-g4b
 npm install
 ```
 
-Then double-click **`Start Lily.bat`** in your "lily-desktop" folder (it runs `start-lily.ps1` for you with the right PowerShell flags). It spawns the local backend on 127.0.0.1 AND opens the Lily desktop app (your VRM + chatbox) in one go. If the backend is already running and you only want the app window, open CMD in your "lily-desktop" folder and type `npm start`.
+Then double-click **`Start Lily.bat`** in your "lily-desktop" folder (it runs `scripts\start-lily.ps1` for you with the right PowerShell flags). It spawns the local backend on 127.0.0.1 AND opens the Lily desktop app (your VRM + chatbox) in one go. If the backend is already running and you only want the app window, open CMD in your "lily-desktop" folder and type `npm start`.
 
 Prefer the terminal? Run the scripts through PowerShell with the same flags the `.bat`
-files use: `powershell -NoProfile -ExecutionPolicy Bypass -File .\start-lily.ps1` (or
-`.\stop-lily.ps1`, `.\start-lily-phone.ps1`, `.\erase-lily-memories.ps1`).
+files use: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-lily.ps1` (or
+`.\scripts\stop-lily.ps1`, `.\scripts\start-lily-phone.ps1`, `.\scripts\erase-lily-memories.ps1`).
 
-**Launchers in the folder:** double-click **`Start Lily.bat`** (desktop only) or
-**`Start Lily Phone.bat`** (desktop + phone mode) to start, **`Stop Lily.bat`** to shut
-everything down safely, and **`Erase Lily's Memories.bat`** for a clean slate. The `.bat`
-files are the shipped launchers; each is a thin wrapper around its `.ps1` script. (Local
-`.lnk` shortcuts are not part of the download — use the `.bat` files.)
+**Launchers in the folder:** the project root keeps only the `.bat` files you double-click —
+**`setup-lily.bat`**, **`Start Lily.bat`** (desktop only), **`Start Lily Phone.bat`** (desktop +
+phone mode), **`Stop Lily.bat`** (shut everything down safely), **`Erase Lily's Memories.bat`**
+(clean slate), and **`wireguard-setup.bat`**. Each `.bat` is a thin wrapper around its PowerShell
+script, and every `.ps1` lives in `scripts\` (no duplicate PowerShell files sit in the root).
+(Local `.lnk` shortcuts are not part of the download — use the `.bat` files.)
 
 On first run: pick your VRM avatar and model from the right-click menu, drop a voice
 clip into `voices/`, and pick it from the voice menu. **`Stop Lily.bat`** (or
-`powershell -NoProfile -ExecutionPolicy Bypass -File .\stop-lily.ps1`)
+`powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop-lily.ps1`)
 tears everything down cleanly — or close everything manually, your choice.
 
 **Voice timing on a 6 GB GPU:** Ollama (the LLM) and Chatterbox (the voice) share the
@@ -280,7 +281,7 @@ same GPU. If a reply takes a while, a voice request can occasionally time out wh
 Ollama still holds the VRAM — wait a few seconds and try again, close other GPU-heavy
 apps, or use a smaller model. The fallback voice engine (PocketTTS) needs no GPU.
 
-To close Lily for the day: in your "lily-desktop" folder, double-click **`Stop Lily.bat`** (it runs `stop-lily.ps1`) to shut the backend down safely.
+To close Lily for the day: in your "lily-desktop" folder, double-click **`Stop Lily.bat`** (it runs `scripts\stop-lily.ps1`) to shut the backend down safely.
 
 **Full step-by-step (install, setup, daily use, troubleshooting): see [`INSTALL.md`](INSTALL.md).**
 
@@ -298,7 +299,7 @@ The phone link is **HTTPS only** (decision D19):
 
 - **Plain HTTP binds `127.0.0.1:3001` only** — the desktop and local scripts. It never
   touches the network, with or without a token.
-- **Phone mode** (`Start Lily Phone.bat` / `start-lily-phone.ps1`) also opens **HTTPS on
+- **Phone mode** (`Start Lily Phone.bat` / `scripts\start-lily-phone.ps1`) also opens **HTTPS on
   port 3443** with a self-signed certificate that only your phone trusts. The pairing
   token still gates every non-loopback request.
 - Three doors, all encrypted: **Docked USB** (phone plugged into the PC with USB tethering
@@ -384,7 +385,7 @@ writes the PC + phone configs and a Home / Away QR code page into the gitignored
 tunnel service (`WireGuardTunnel$lily-pc`) plus Private-profile firewall rules (UDP 51820
 scoped to `wireguard.exe`; TCP 3443) through one UAC prompt. If an old `lily-pc` tunnel from
 another folder exists, it asks (default Yes) to switch that tunnel to the new setup, then
-verifies the running tunnel matches the keys in `tunnel/wireguard/`. `start-lily-phone.ps1`
+verifies the running tunnel matches the keys in `tunnel/wireguard/`. `scripts\start-lily-phone.ps1`
 repeats that tunnel check at launch and points you back to the helper if anything is out of
 sync. Scan the QR codes in the phone
 app: **Lily Home** works on your home Wi-Fi with no router changes; **Lily Away** works on

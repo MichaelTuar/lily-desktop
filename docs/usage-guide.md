@@ -87,7 +87,7 @@ Wait until you see:
 Leave this window OPEN while you use Lily. Closing it (or pressing Ctrl+C) stops chat,
 Lily's spoken voice AND microphone transcription (text replies still work without
 it). This manual `node server.js` start is DESKTOP-ONLY: plain HTTP on 127.0.0.1:3001
-only. Phone mode is separate - use **`Start Lily Phone.bat`** (runs `start-lily-phone.ps1`),
+only. Phone mode is separate - use **`Start Lily Phone.bat`** (runs `scripts\start-lily-phone.ps1`),
 which also opens HTTPS on port 3443 (see README, decision D19).
 The first time Lily speaks, the backend starts the Python voice worker and
 loads the voice model (about 1-2 s). The first time you use the microphone, it
@@ -298,7 +298,7 @@ HER MEMORY (and how she reacts to you):
   ones you stop mentioning fade away after about a month (bring them up
   again and they stick). She stores what matters and forgets the rest.
 - Clean slate button: double-click "Erase Lily's Memories.bat" (or run
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\erase-lily-memories.ps1). It asks for a typed YES, stops Lily first,
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\erase-lily-memories.ps1). It asks for a typed YES, stops Lily first,
   then deletes her memory files AND any log residue that could contain
   conversation fragments (data/memory.json, data/chat-history.jsonl,
   data/session.log, old data/backend.*.log) and NOTHING else - your
@@ -351,7 +351,8 @@ TALKING TO LILY (MICROPHONE):
 QUICK SUMMARY (WHAT TO TYPE AFTER A REBOOT)
 -------------------------------------------
 ONE-COMMAND OPTION (easiest): double-click "Start Lily.bat" in this folder,
-or run:  powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-lily.ps1"
+or run:  powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\start-lily.ps1"
+(The project root keeps only the double-click .bat launchers; every PowerShell script lives in scripts\.)
 It checks Ollama, starts the backend in its own window, WAITS until the
 backend is healthy, cleans up any stray Lily workers, skips anything already
 running (no duplicate instances), and only then launches Lily - in the right
@@ -426,7 +427,7 @@ IF SOMETHING DOES NOT WORK
   little louder/closer, and hold the push-to-talk key for the whole sentence.
 - To stop everything: right-click Lily and choose "Quit Lily", then press Ctrl+C in
   the proxy window (and in the "ollama serve" window if you started it yourself).
-  OR simply double-click "Stop Lily.bat" (or run powershell -NoProfile -ExecutionPolicy Bypass -File .\stop-lily.ps1) - it closes the
+  OR simply double-click "Stop Lily.bat" (or run powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\stop-lily.ps1) - it closes the
   app, the backend and its window, any leftover workers, and frees the Ollama
   models' VRAM immediately, all in the right order. Safe to run when nothing is
   running; it only touches Lily's own processes and port 3001.

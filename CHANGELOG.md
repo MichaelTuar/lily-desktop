@@ -2,7 +2,50 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
-## 2026-12-27 — Docked mode (USB cable) support + double-click `.bat` launchers · Desktop v1.1.0 / Pocket v0.3.0
+## 2026-12-29 — Refreshed v1.0.0 build (Docked mode baseline): fresh-PC setup fixes + .bat-only launcher layout
+
+- **Fresh-PC setup fixes (found by a clean first-time install on another PC):**
+  - `scripts\setup-stt.ps1` + `scripts\setup-chatterbox.ps1`: Windows PowerShell 5.1 turns a
+    native exe's stderr into a terminating `NativeCommandError` when `$ErrorActionPreference = 'Stop'`
+    and the call redirects output (`*>` / `2>&1`). On a fresh PC the "is it installed?" import probe
+    prints a `ModuleNotFoundError` traceback to stderr before the packages exist, so setup aborted
+    before installing anything. Every exe call now goes through a small `Invoke-Native` helper
+    (relaxes the preference for the length of the call, streams pip output via `Out-Host`, callers
+    read `$LASTEXITCODE`). The separate `py -3.x --version` probes were removed — `New-LilyVenv`
+    simply tries `py -3.12`, `py -3.11`, then `python` to create the venv; once a venv exists Lily
+    always uses its own `python.exe`, so installing a newer Python later never changes what she
+    runs. Same stderr trap hardened in `scripts\add-firewall-rule.ps1` (netsh) and
+    `scripts\wireguard-install.ps1` (wireguard.exe).
+  - `requirements\stt-whisper.txt` re-frozen from a fresh Python 3.12 venv: the first capture (56
+    packages) carried experimental extras (`luxtts-onnx`, `piper_phonemize`, `librosa`, ...) that
+    the speech-to-text worker never imports and that no longer install on Python 3.12. Now 27
+    STT-only packages (faster-whisper 1.2.1 + its dependencies).
+  - Verified in throwaway empty-folder sandboxes (no venv/models/pip cache): `setup-stt.ps1` fresh
+    exit 0 in ~35 s and a real test WAV transcribed; `setup-chatterbox.ps1` fresh exit 0 in ~3.5
+    min; re-runs report already installed.
+  - `setup-lily.bat` / `INSTALL.md` / `setup-chatterbox.ps1`: honest antivirus note — Norton and
+    similar tools sometimes flag `setup-chatterbox.ps1` / `setup-stt.ps1` because they download and
+    install Python packages (PyTorch etc.); they are plain readable scripts that only run pip
+    against python.org / pytorch.org / PyPI. Restore/allow that file only if you trust the source;
+    never disable antivirus.
+- **Tidy launcher layout:** project root now holds only the double-click `.bat` launchers
+  (`setup-lily.bat`, `Start Lily.bat`, `Start Lily Phone.bat`, `Stop Lily.bat`,
+  `Erase Lily's Memories.bat`, `wireguard-setup.bat`) plus docs/config — the four PowerShell
+  scripts moved into `scripts\` (`start-lily.ps1`, `start-lily-phone.ps1`, `stop-lily.ps1`,
+  `erase-lily-memories.ps1`). Each moved script computes `$root` as the parent of `$PSScriptRoot`;
+  `.bat` wrappers call `%~dp0scripts\<name>.ps1`. `stop-lily.ps1` now also closes the backend's
+  `cmd.exe /k node server.js` parent window (it used to leave the window open).
+- **Security suite:** still **78 passed, 0 failed, 0 skipped, 78 checks**; the static hardening
+  check now also asserts the root has no `.ps1` files, every `.bat` points into `scripts\`, the
+  moved scripts resolve `$root` correctly, and the fresh-PC setup helpers/STT freeze stay intact.
+- **Version note:** this build is the refreshed **v1.0.0** baseline (Docked mode + launchers +
+  these fixes). All new feature work (Lily's extras, Voice engine Off, Hangout preview, honesty
+  rule) is parked in a separate local WIP branch for v1.1.0 review.
+- **GitHub release:** refreshed **v1.0.0** source ZIP `lily-desktop-v1.0.0.zip` (111 files, top-level
+  `lily-desktop/` folder; new SHA-256 + size in the release notes) replaced the earlier v1.0.0 zip;
+  the interim v1.1.0 release was pruned so the feature work can return as a real v1.1.0 later.
+
+## 2026-12-27 — Docked mode (USB cable) support + double-click `.bat` launchers · Desktop v1.0.0 / Pocket v0.3.0
 
 - **Docked mode (decision D24, SECURITY-REVIEW §8.17):** Lily Pocket can now talk to the PC
   over just a USB cable (Android USB tethering), with no Wi-Fi, mobile data or internet —
@@ -49,12 +92,12 @@ A running record of what changed in Lily Desktop. Newest at the top.
   passed, 0 failed, 0 skipped, 78 checks**.
 - **README/INSTALL:** "Why Docked mode?" (owner's copy), "What is USB tethering?", how-to
   steps, blue-light door list, cert SAN note, KEYone/device note, D1–D24, Desktop Release
-  v1.1.0 zip.
+  v1.0.0 zip.
 - **Verified:** `npm test` **78 passed, 0 failed, 0 skipped, 78 checks**; APK v0.3.0
   rebuilt **20,935,883 B** (versionCode 6, versionName 0.3.0), 124 entries, scanned clean
   (0 personal-data hits); owner live-tested Docked over USB on Samsung Android 16 with
   phone Wi-Fi/data off, PC Wi-Fi off, and airplane mode; KEYone pairing/hint/deep-link
-  tested. Desktop Release **v1.1.0** asset `lily-desktop-v1.1.0.zip`; Pocket Release
+  tested. Desktop Release **v1.0.0** asset `lily-desktop-v1.0.0.zip`; Pocket Release
   **v0.3.0** asset `LilyPocket-0.3.0.apk` (rebuilt).
 
 ## 2026-12-27 (late night, 2) — Universal Lily Pocket APK + first-run pairing screen (F1 resolved): no token, certificate or PC IP compiled into the phone app

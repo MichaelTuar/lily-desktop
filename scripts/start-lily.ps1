@@ -14,16 +14,17 @@
 #       with a note if an instance is already running.
 #
 #  How to run it:
-#    powershell -NoProfile -ExecutionPolicy Bypass -File "E:\Projects\lily-desktop\start-lily.ps1"
-#    ...or double-click "Start Lily.bat" in this folder (runs this script for you; the
-#    local "Start Lily.lnk" shortcut does the same when present).
+#    double-click "Start Lily.bat" in the project folder (it runs this script), or:
+#    powershell -NoProfile -ExecutionPolicy Bypass -File ".\scripts\start-lily.ps1"
+#    (The local "Start Lily.lnk" shortcut does the same when present.)
 #
 #  When you're done, quit in this order (details: docs/usage-guide.md):
 #    Quit Lily (right-click her) -> Ctrl+C in the backend window and WAIT
 #    for the prompt to come back -> then close the window.
 # ============================================================================
 
-$root = if ($PSScriptRoot) { $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
+# This script lives in scripts\ - the project root is one folder up.
+$root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
 $backendDir = Join-Path $root 'backend'
 $healthUrl = 'http://127.0.0.1:3001/api/health'
 

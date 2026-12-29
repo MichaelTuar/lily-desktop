@@ -37,7 +37,7 @@ like devices on a small private network:
    /api/tts/warm, /api/voices, /api/transcribe, /api/journal, /api/persona,
    /api/clipboard, /api/attachments, /api/health and friends. Validates input,
    forwards work, returns results.
-   PHONE MODE (D19): when started with LILY_REMOTE_TOKEN set (start-lily-phone.ps1),
+   PHONE MODE (D19): when started with LILY_REMOTE_TOKEN set (scripts\start-lily-phone.ps1),
    the same app also opens HTTPS on 0.0.0.0:3443 using the self-signed certificate
    in tunnel/tls (private key + passphrase) - pinned by Lily Pocket. Non-loopback
    callers must present the Bearer token; missing/bad certificate exits instead of
@@ -136,8 +136,8 @@ Upkeep runs on every journal roll: facts the conversation still touches get
 reinforced (their clock resets); facts untouched for 30 days are forgotten.
 She stores what is needed to know and forgets what is not - unless the
 conversation keeps bringing it back, which is how real memory works.
-Erase: erase-lily-memories.ps1 ("Erase Lily's Memories.lnk") asks for a
-typed YES, runs stop-lily.ps1 (a live session would rewrite the files),
+Erase: scripts\erase-lily-memories.ps1 ("Erase Lily's Memories.bat") asks for a
+typed YES, runs scripts\stop-lily.ps1 (a live session would rewrite the files),
 then deletes data/memory.json, data/chat-history.jsonl and the log files
 (session.log, backend.out.log, backend.err.log - logs can contain message
 previews and attachment names) only. Settings, voices and models are never
@@ -336,6 +336,19 @@ Bonus - the lines that look most like math but aren't:
                      -> right-triangle geometry: how far the foot drops
                         when the knee bends. (pet.js ~1705)
 
+
+LAUNCHER LAYOUT (root stays tidy)
+---------------------------------
+Project root = only the double-click .bat files (setup-lily.bat, Start Lily.bat,
+Start Lily Phone.bat, Stop Lily.bat, Erase Lily's Memories.bat,
+wireguard-setup.bat) plus docs/config. Every PowerShell script lives in
+scripts\. The .bat wrappers call "%~dp0scripts\<name>.ps1"; the four scripts
+moved from the root (start-lily, start-lily-phone, stop-lily,
+erase-lily-memories) compute $root as Split-Path -Parent $PSScriptRoot, and
+start-lily-phone finds docked-network.ps1 next to itself. stop-lily.ps1 also
+closes the backend's cmd /k node server.js parent window. The security suite's
+static check asserts no .ps1 sits in the root and every launcher points into
+scripts\.
 
 WHAT YOU CAN ALREADY EXPLAIN (interview gold)
 ---------------------------------------------

@@ -1510,11 +1510,49 @@ async function main() {
     return 'data/, media, models, logs, .env, node_modules, tunnel/ all ignored; scripts/vendor/ stays tracked';
   });
 
-  await check('package.json test script points at this suite (no dangling smoke-test reference)', async () => {
+  await check('package.json test script + tidy launcher layout (.bat-only root, PowerShell in scripts\\) + fresh-PC setup helpers', async () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     assert.match(String(pkg.scripts && pkg.scripts.test), /scripts\/security-test\.mjs/);
     assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'security-test.mjs')));
-    return 'npm test → node scripts/security-test.mjs';
+    // Project root stays tidy: double-click .bat launchers only, PowerShell in scripts\.
+    const rootFiles = fs.readdirSync(ROOT, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+    assert.deepEqual(rootFiles.filter((n) => n.toLowerCase().endsWith('.ps1')), [], 'no .ps1 files may sit in the project root');
+    for (const [bat, ps1] of [
+      ['Start Lily.bat', 'start-lily.ps1'],
+      ['Start Lily Phone.bat', 'start-lily-phone.ps1'],
+      ['Stop Lily.bat', 'stop-lily.ps1'],
+      ["Erase Lily's Memories.bat", 'erase-lily-memories.ps1'],
+      ['setup-lily.bat', 'scripts\\ensure-pairing-token.ps1'],
+      ['wireguard-setup.bat', 'scripts\\wireguard-setup.ps1'],
+    ]) {
+      const txt = fs.readFileSync(path.join(ROOT, bat), 'utf8');
+      const wanted = bat === 'setup-lily.bat' || bat === 'wireguard-setup.bat' ? ps1 : 'scripts\\' + ps1;
+      assert.ok(txt.includes(wanted), `${bat} must call ${wanted}`);
+    }
+    for (const f of ['start-lily.ps1', 'start-lily-phone.ps1', 'stop-lily.ps1', 'erase-lily-memories.ps1']) {
+      const src = fs.readFileSync(path.join(ROOT, 'scripts', f), 'utf8');
+      assert.ok(src.includes('Split-Path -Parent $PSScriptRoot'), `${f}: project root must be the parent of scripts\\`);
+    }
+    const phoneSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'start-lily-phone.ps1'), 'utf8');
+    assert.ok(phoneSrc.includes("Join-Path $PSScriptRoot 'docked-network.ps1'"), 'start-lily-phone.ps1 must find docked-network.ps1 next to itself');
+    const eraseSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'erase-lily-memories.ps1'), 'utf8');
+    assert.ok(eraseSrc.includes("Join-Path $PSScriptRoot 'stop-lily.ps1'"), 'erase-lily-memories.ps1 must find stop-lily.ps1 next to itself');
+    // Fresh-PC setup scripts: native exe calls go through the stderr-safe helper (no bare '& ... *>' with Stop).
+    for (const f of ['setup-stt.ps1', 'setup-chatterbox.ps1']) {
+      const src = fs.readFileSync(path.join(ROOT, 'scripts', f), 'utf8');
+      assert.ok(src.includes('function Invoke-Native') && src.includes("ErrorActionPreference = 'Continue'"), `${f}: missing stderr-safe Invoke-Native helper`);
+      assert.ok(!/--version\s*\*>/.test(src), `${f}: no separate python version probes`);
+      assert.ok(!/=\s*Invoke-Native\b/.test(src), `${f}: never capture pip output as the exit code (read $LASTEXITCODE)`);
+    }
+    const sttReq = fs.readFileSync(path.join(ROOT, 'requirements', 'stt-whisper.txt'), 'utf8');
+    const sttReqBody = sttReq.split(/\r?\n/).filter((l) => !l.trim().startsWith('#')).join('\n');
+    assert.ok(sttReqBody.includes('faster-whisper==') && !/luxtts|piper_phonemize|librosa/.test(sttReqBody), 'stt-whisper.txt must stay the clean STT-only freeze');
+    // Stock PyPI chatterbox-tts has no `nano` kwarg: the clean build must call from_pretrained(device=...) only.
+    const cbWorker = fs.readFileSync(path.join(ROOT, 'backend', 'tts_chatterbox.py'), 'utf8');
+    assert.ok(!/from_pretrained\([^)]*nano\s*=/.test(cbWorker), 'tts_chatterbox.py must not pass nano= to stock chatterbox-tts (v1.0.0 baseline)');
+    const ttsSrc = fs.readFileSync(path.join(ROOT, 'backend', 'tts.js'), 'utf8');
+    assert.ok(!ttsSrc.includes('chatterbox-nano'), 'tts.js must not register the experimental nano engine in the clean v1.0.0 build');
+    return 'npm test → scripts/security-test.mjs; root .bat-only + scripts\\ layout; fresh-PC setup helpers sane; stock-Chatterbox-compatible worker';
   });
 
   if (fs.existsSync(path.join(POCKET_ROOT, 'app', 'src', 'main'))) {

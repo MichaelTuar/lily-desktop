@@ -213,7 +213,7 @@ If a required program is missing, `setup-lily.bat` prints the exact install comm
 
 ### 1. Desktop first — get the files and double-click `setup-lily.bat`
 **Get the files:** on the GitHub repo page, open **Releases** (right sidebar) and download
-**`lily-desktop-v1.1.0.zip`** — or use the green **Code** button → **Download ZIP**, or
+**`lily-desktop-v1.0.0.zip`** — or use the green **Code** button → **Download ZIP**, or
 `git clone`. Extract it to a folder (for example `lily-desktop`); if you also want the
 phone app, keep the `lily-pocket` folder next to it (siblings in the same parent folder).
 Then double-click **`setup-lily.bat`** inside `lily-desktop`.

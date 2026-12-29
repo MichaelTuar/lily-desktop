@@ -1,9 +1,5 @@
 # Lily Desktop v1.1.0 — Lily's Extras
 
-> **DRAFT — local WIP, not published.** GitHub stays on v1.0.0 until the owner approves.
-> Comics for this release live in `docs/comics/` (**The Lily Pitch Meeting — Issue #2** and
-> **Bug Fixes (With Receipts) — Issue R1**).
-
 **What if Lily got a bunch of stuff she didn't need, and the assistant had a small panic attack?**
 It's here. She's fine. Mostly.
 
@@ -11,7 +7,10 @@ It's here. She's fine. Mostly.
 
 ## 🎬 The Lily Pitch Meeting — Issue #2: "v1.1.0"
 
-*(original comic strip — `docs/comics/issue-02-pitch-meeting.webp`)*
+![The Lily Pitch Meeting — Issue #2: v1.1.0](comics/issue-02-pitch-meeting.webp)
+
+<details>
+<summary>Comic transcript (panel by panel)</summary>
 
 > **Panel 1** — Boss Mikey: "We need ideas for the next Lily update. What've we got?"
 > **Panel 2** — Yes-man A: "What if Lily monitors your battery, disk space and running apps?"
@@ -34,6 +33,8 @@ It's here. She's fine. Mostly.
 > **Panel 8** — Beta test. Boss, scared with both hands up: "This is great, but I think I found
 > an issue — lamp crackle sounds like the wind?" Assistant, angry: *"After I fix these bugs, NO
 > MORE, Michael!"* Chibi Lily (VRM look: pink hair, pink eyes, pink hoodie) doodles a star.
+
+</details>
 
 ---
 
@@ -125,7 +126,10 @@ Real notes from the owner beta-testing the feature build, and what changed:
 
 ## 🐛 Bug Fixes (With Receipts)
 
-*(original strip — `docs/comics/bug-fixes-receipts.webp`)*
+![Bug Fixes (With Receipts) — Issue R1: v1.0.0 Post-Ship Patch](comics/bug-fixes-receipts.webp)
+
+<details>
+<summary>Comic transcript (panel by panel)</summary>
 
 > **Boss:** "So. Small thing. There's a bug where people can't load Lily the first time it
 > launches."
@@ -143,6 +147,8 @@ Real notes from the owner beta-testing the feature build, and what changed:
 > **Final panel:** both thumbs-up; chibi Lily holds a tiny "bug fixed ✅" sign.
 > *Caption: our first public build was NOT perfect. It had bugs. The boss found them, tried to be
 > sneaky about it, and we're telling you anyway — because a fix you hide is a bug twice.*
+
+</details>
 
 Fixed since v1.0.0 — found by the boss, fixed and published for real:
 

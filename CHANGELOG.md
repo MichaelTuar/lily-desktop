@@ -2,6 +2,17 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
+## 2026-12-29 — Lily Desktop v1.1.0 shipped on GitHub
+
+- Shipped the v1.1.0 feature build (tag `v1.1.0`, source ZIP `lily-desktop-v1.1.0.zip`):
+  Lily's Extras panel (Notes / Rain / Cosmetic / Study / Doodles / Keep), Rain v3 (3-track
+  lo-fi playlist + Fireplace), Decorate chat themes & color wheels, Read with me draggable
+  player bar + timestamped bookmark notes, Doodles opt-in + ★ 2-in-1 picker, Keepsakes,
+  Voice engine Off, message timestamps, Chat text size (accessibility), honesty rule +
+  always-on guardrail + "Lily is not perfect" disclaimer, optional Chatterbox Nano test
+  engine. Release notes include both original comics (The Lily Pitch Meeting — Issue #2 and
+  Bug Fixes (With Receipts) — Issue R1). Security suite 96/96.
+
 ## 2026-12-29 — Beta-test feedback pass 2 on the v1.1.0 feature build (local WIP, not pushed)
 
 - **Rain tab v3 (ambience state version 3; old saves ignored):**

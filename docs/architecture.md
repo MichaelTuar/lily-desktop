@@ -439,7 +439,8 @@ wireguard-setup.bat) plus docs/config. Every PowerShell script lives in
 scripts\. The .bat wrappers call "%~dp0scripts\<name>.ps1"; the four scripts
 moved from the root (start-lily, start-lily-phone, stop-lily,
 erase-lily-memories) compute $root as Split-Path -Parent $PSScriptRoot, and
-start-lily-phone finds docked-network.ps1 next to itself. The security suite's
+start-lily-phone finds docked-network.ps1 next to itself. stop-lily.ps1 also
+closes the backend's cmd /k node server.js parent window. The security suite's
 static check asserts no .ps1 sits in the root and every launcher points into
 scripts\.
 

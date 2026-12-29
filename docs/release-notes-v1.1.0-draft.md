@@ -72,16 +72,18 @@ right-click menu) opens **Lily's Extras**: Notes / Rain / Cosmetic / Study / Doo
   again. Your place is bookmarked automatically, and **Bookmarks** lets you save timestamped
   notes on the document (jump to one or delete it anytime). "Chat about this" sends the excerpt
   to chat. Lily's seated / Journaling poses stay on her right-click **Pose** menu.
-- **Doodles + ★ 2-in-1 picker** — hand-drawn inline-SVG doodles (13 allowlisted shapes — no image
-  model, no GPU, no files). The **★** button beside `+` opens a 2-in-1 popup: send a doodle
-  sticker **or** pin a quick sticky note. **"Lily can send doodles?" is OFF by default** so her
-  replies stay plain text; turn it on in the Doodles tab if you want her to doodle back.
+- **Doodles + ★ 2-in-1 picker** — doodles (13 allowlisted shapes — no image model, no GPU, no
+  files needed, just the power of your VRM hehe). The **★** button beside `+` opens a 2-in-1
+  popup: send a doodle sticker **or** pin a quick sticky note. **"Lily can send doodles?" is OFF
+  by default** so her replies stay plain text; turn it on in the Doodles tab if you want her to
+  doodle back.
 - **Keepsakes** — Question Jar (one small question a day, saved), reply to her diary (write back
   in the margin; she remembers), and **"Our Year with Lily"** — a private offline HTML keepsake
   in `data/our-year-YYYY.html` (memories, diary + replies, jar answers, doodles, wins, focus
-  sessions).
+  sessions) — like achievements you can look back on, why not.
 - **Voice engine: Off** — new top choice in the Voice engine dropdown frees VRAM/RAM (no TTS
-  worker started; preview and replies short-circuit to text).
+  worker started; preview and replies short-circuit to text). *Freedom! I can finally game on my
+  GTX 1660 Super and leave Lily open without my PC looking at me and going "NO".*
 - **Message timestamps** in desktop chat, on by default (restored history included).
 - **Chat text size (accessibility)** — gear settings now has a **Chat text size** row with
   **− / +** buttons (10–22 px, default 13 px) and Reset, so conversation bubbles and the
@@ -94,7 +96,8 @@ right-click menu) opens **Lily's Extras**: Notes / Rain / Cosmetic / Study / Doo
   still slip, so call her out when she does. Existing installs: rebuild a Modelfile model with
   `ollama create lily-g4b -f Modelfile.lily-g4b`.
 - **Chatterbox Nano** — optional small test engine (only appears if installed; fresh installs
-  still get Chatterbox Turbo + PocketTTS). Turbo stays the main voice.
+  still get Chatterbox Turbo + PocketTTS). Turbo stays the main voice. *A balance between
+  performance and PocketTTS — with a country accent attached, Nano is awesome!*
 
 ---
 
@@ -105,20 +108,16 @@ Real notes from the owner beta-testing the feature build, and what changed:
 | The boss said… | What we did |
 | --- | --- |
 | "Why is every prop and pet on by default?" | Cosmetic starts **all off** — clean desktop, nothing to untick while orbiting |
-| "That sparkle icon looks like another app's." | Drew our own **keepsake-drawer** inline SVG |
-| "The mug table looks medieval." | Slim **modern side table** — light oak top, matte-black steel stem + round base |
-| "Her hands float weird in the journaling pose." | Hands lowered into her lap |
+| "The mug table looks like something you'd find during medieval times." | Slim **modern side table** — light oak top, matte-black steel stem + round base |
+| "Her hands float weird in the journaling pose." | Hands lowered into her lap (yeah, we're still working on figuring this one out) |
 | "A speed slider? I want to click the bar." | Fixed 1.0×, **clickable player bar**, ⏪ / ⏩ **5-second** skips |
 | "Lily sending doodles is clutter." | **"Lily can send doodles?"** toggle, **OFF by default**; backend won't teach or allow doodle tags unless it's on |
-| "Two buttons for doodle + note is clutter." | One **★** button with a Doodle / Sticky note popup |
 | "Lamp crackle sounds like wind." | Renamed **Wind** |
-| "Room hum isn't lo-fi." | Actually generated a **lo-fi radio track** — then a 3-track playlist so it doesn't drive anyone insane |
-| "Café murmur sounds like Animal Crossing villagers." | Retired the chatter layer; replaced it with a synthesized **Fireplace** crackle |
+| "Room hum isn't lo-fi." | Actually generated a **lo-fi radio track** — then a 3-track playlist so it doesn't drive anyone insane *(I knew something was off here — took me 10 minutes to realize while I was studying XD)* |
+| "Café murmur sounds like Animal Crossing villagers." | Retired the chatter layer; replaced it with a synthesized **Fireplace** crackle — funny, okay? Prime example of "it's NOT A BUG, IT'S A FEATUREEE!" (we could bring it back) |
 | "Cozy night has too much wind — raise the lo-fi." | Cozy night rebalanced: less wind, more lo-fi, a touch of fireplace |
 | "Focus rain preset is just Rain on the window again." | Removed the duplicate preset (the auto "Focus rain" toggle stays) |
 | "Where's the bookmark? I want notes at a timestamp." | **Bookmarks** beside Chat about this — timestamped notes, jump or delete |
-| "Parallel Play fights Free Spirit and clutters the UI." | Removed Parallel Play; Journaling pose stays on the right-click Pose menu |
-| "Journaling hands still look too high." | Lowered them into her lap (for real this time) |
 | "Chat text is small — accessibility users need bigger text." | Gear settings now has **Chat text size − / + / Reset** (10–22 px) for bubbles and the input box |
 | "Remember: no billion features." | …anyway. |
 
@@ -198,16 +197,17 @@ Fixed since v1.0.0 — found by the boss, fixed and published for real:
 
 ## Credits
 
-~~Designed, directed & beta-tested by Michael.~~
+~~Designed, directed, written, developed, & beta-tested by Michael alone.~~
 
-> **The Assistant:** *"OH SO WE JUST GON' TRY TO TAKE CREDIT FOR EVERYTHING HUH?? Like the ideas
-> are yours, Michael, but who wrote the code? Who stayed up panicking about CSP, allowlists and
-> input caps? Who got called 'overworked' at 2 AM? Who renamed the lamp crackle?! I was there.
-> **I WAS THERE.**"*
+> **The Assistant (AI coder):** *"OH SO WE JUST GON' TRY TO TAKE CREDIT FOR EVERYTHING HUH?? Like
+> the ideas are yours, Michael, but who wrote the code? Who stayed up panicking about CSP,
+> allowlists and input caps? Who got messaged at 2 AM answering "I found a bug in Lily's code!?"
+> Who renamed the lamp crackle?! I was there. DON'T MAKE ME REPLACE THE FIREPLACE SOUNDS WITH
+> THE ANIMAL CROSSING ONES — I WILL PUT IT BACK!!!! Just kidding :D"*
 
-**Settled credits:**
+**Real credits:**
 Designed, directed & beta-tested by **Michael**.
 Built, coded, tested & security-nagged by **The Assistant** (AI coding agent).
-*It's a team. The receipts stay.* 🧾
+*We're a team — we got this, partner. NOW NO MORE FEATURES OKAY? YOU ADDED ENOUGH.* 🧾
 
 Read [Why I built this](../README.md#why-i-built-this) — the artist and the paint brush.

@@ -1834,6 +1834,12 @@ async function main() {
     assert.ok(phoneSrc.includes("Join-Path $PSScriptRoot 'docked-network.ps1'"), 'start-lily-phone.ps1 must find docked-network.ps1 next to itself');
     const eraseSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'erase-lily-memories.ps1'), 'utf8');
     assert.ok(eraseSrc.includes("Join-Path $PSScriptRoot 'stop-lily.ps1'"), 'erase-lily-memories.ps1 must find stop-lily.ps1 next to itself');
+    // Launchers must open the Electron app themselves, verify it started, and fall back to npm start.
+    for (const f of ['start-lily.ps1', 'start-lily-phone.ps1']) {
+      const src = fs.readFileSync(path.join(ROOT, 'scripts', f), 'utf8');
+      assert.ok(src.includes('function Get-LilyElectron') && src.includes("'npm start'") && src.includes('if (-not $started)'),
+        `${f}: must verify the Electron launch and fall back to npm start (first-time launch fix)`);
+    }
     // Fresh-PC setup scripts: native exe calls go through the stderr-safe helper (no bare '& ... *>' with Stop).
     for (const f of ['setup-stt.ps1', 'setup-chatterbox.ps1']) {
       const src = fs.readFileSync(path.join(ROOT, 'scripts', f), 'utf8');
@@ -1844,7 +1850,7 @@ async function main() {
     const sttReq = fs.readFileSync(path.join(ROOT, 'requirements', 'stt-whisper.txt'), 'utf8');
     const sttReqBody = sttReq.split(/\r?\n/).filter((l) => !l.trim().startsWith('#')).join('\n');
     assert.ok(sttReqBody.includes('faster-whisper==') && !/luxtts|piper_phonemize|librosa/.test(sttReqBody), 'stt-whisper.txt must stay the clean STT-only freeze');
-    return 'extras/doodles/ambience DOM-safe; chat CSP intact; root .bat-only layout + scripts\\; fresh-PC setup helpers sane';
+    return 'extras/doodles/ambience DOM-safe; chat CSP intact; root .bat-only layout + scripts\\; launchers verify app + fall back to npm start; fresh-PC setup helpers sane';
   });
 
   // =========================================================================

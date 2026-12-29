@@ -108,6 +108,14 @@ fresh PC shows Nano as "(not installed)" until the installer is updated. Turbo s
   free. Security suite's D26 static check asserts no `.ps1` in the root, every `.bat` points into
   `scripts\`, moved scripts resolve `$root` correctly, and the fresh-PC setup helpers/STT freeze
   stay intact (suite stays **96 passed**).
+- **Start Lily.bat first-launch fix:** the launcher now opens the Electron app itself with the project
+  folder as an absolute app path, waits and verifies that an Electron process from this folder is
+  actually alive, falls back to `npm start` if the direct launch did not catch, and otherwise exits 1
+  with a clear message (so Start Lily.bat pauses) instead of printing "[ok] Lily launched." On a
+  fresh PC the old bare `Start-Process electron.exe ... '.'` could silently do nothing, leaving a
+  new user with only the backend window and no avatar window. Same hardened launch block in
+  `scripts\start-lily-phone.ps1`. Verified live in DEMO from a neutral folder (exit 0 in ~5 s,
+  backend ready, Electron window "Lily" open).
 
 ## 2026-12-27 — Docked mode (USB cable) support + double-click `.bat` launchers · Desktop v1.1.0 / Pocket v0.3.0
 

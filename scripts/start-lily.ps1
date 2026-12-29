@@ -64,16 +64,69 @@ if (Test-BackendUp) {
 }
 
 # --- 3. Lily app -------------------------------------------------------------
+# Launch the Electron app the same way `npm start` does, but verify it really
+# started and fall back to `npm start` if not. On a fresh PC a bare
+# Start-Process of electron.exe with a relative '.' argument could silently do
+# nothing (antivirus / launcher quirks), which left the backend running with no
+# avatar window and tricked a new user into opening a terminal for `npm start`.
+#   1. start node_modules\electron\dist\electron.exe with the ABSOLUTE project
+#      folder as the app path (no dependency on the caller's current folder),
+#   2. wait a few seconds and check that an Electron process from THIS folder
+#      is actually alive,
+#   3. if not, fall back to `npm start` (package.json "start": "electron ."),
+#   4. if that still produces nothing, print a clear message and exit 1 so
+#      Start Lily.bat pauses instead of pretending everything worked.
 $electronRoot = Join-Path $root 'node_modules'
-$already = Get-Process electron -ErrorAction SilentlyContinue |
-  Where-Object { $_.Path -and $_.Path.StartsWith($electronRoot) }
-if ($already) {
+$electronExe = Join-Path $electronRoot 'electron\dist\electron.exe'
+
+function Get-LilyElectron {
+  Get-Process electron -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($electronRoot, [System.StringComparison]::OrdinalIgnoreCase) }
+}
+
+if (Get-LilyElectron) {
   Write-Host '[ok] Lily is already running - skipping app launch.' -ForegroundColor Green
 } else {
-  $lnk = Join-Path $root 'Lily.lnk'
-  if (Test-Path $lnk) { Start-Process $lnk }
-  else { Start-Process (Join-Path $root 'node_modules\electron\dist\electron.exe') -WorkingDirectory $root -ArgumentList '.' }
-  Write-Host '[ok] Lily launched.' -ForegroundColor Green
+  $started = $false
+  if (Test-Path -LiteralPath $electronExe) {
+    Write-Host '[..] Opening Lily (Electron)...' -ForegroundColor Cyan
+    try {
+      Start-Process -FilePath $electronExe -ArgumentList @("`"$root`"") -WorkingDirectory $root
+    } catch {
+      Write-Host ('[!!] Direct Electron launch failed: ' + $_.Exception.Message) -ForegroundColor Yellow
+    }
+    for ($i = 1; $i -le 8; $i++) {
+      Start-Sleep -Milliseconds 500
+      if (Get-LilyElectron) { $started = $true; break }
+    }
+  } else {
+    Write-Host '[!!] node_modules\electron is missing - run setup-lily.bat (or npm install) once.' -ForegroundColor Yellow
+  }
+  if (-not $started) {
+    # Fallback: the exact thing `npm start` runs.
+    $npm = Get-Command npm -ErrorAction SilentlyContinue
+    if ($npm) {
+      Write-Host '[..] Direct launch did not catch - starting the app with "npm start"...' -ForegroundColor Cyan
+      try {
+        Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'npm start' -WorkingDirectory $root -WindowStyle Minimized
+      } catch {
+        Write-Host ('[!!] Could not run npm start: ' + $_.Exception.Message) -ForegroundColor Yellow
+      }
+      for ($i = 1; $i -le 24; $i++) {
+        Start-Sleep -Milliseconds 500
+        if (Get-LilyElectron) { $started = $true; break }
+      }
+    }
+  }
+  if ($started) {
+    Write-Host '[ok] Lily launched.' -ForegroundColor Green
+  } else {
+    Write-Host '[!!] Lily backend is running, but the app window did not start.' -ForegroundColor Red
+    Write-Host '     Try once by hand from this folder:  npm start' -ForegroundColor Yellow
+    Write-Host '     If nothing opens: run setup-lily.bat again (installs the Electron app files) and check' -ForegroundColor Yellow
+    Write-Host '     that your antivirus did not quarantine node_modules\electron.' -ForegroundColor Yellow
+    exit 1
+  }
 }
 
 Write-Host '=== Done. Quit order: Quit Lily -> Ctrl+C in the backend window (wait for the prompt) -> close window ===' -ForegroundColor Cyan

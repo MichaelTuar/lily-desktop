@@ -9,33 +9,6 @@ It's here. She's fine. Mostly.
 
 ![The Lily Pitch Meeting — Issue #2: v1.1.0](comics/issue-02-pitch-meeting.webp)
 
-<details>
-<summary>Comic transcript (panel by panel)</summary>
-
-> **Panel 1** — Boss Mikey: "We need ideas for the next Lily update. What've we got?"
-> **Panel 2** — Yes-man A: "What if Lily monitors your battery, disk space and running apps?"
-> Yes-man B: "A local MP3 folder radio! Nobody streams music in 2026!"
-> **Panel 3** — Both yes-men are defenestrated. (They were the two ideas we cut.)
-> **Panel 4** — The Assistant, upright in cold sweat, tiny storm cloud: *"oh no. not this again.
-> remember we talked about not dropping a billion features?? AAAA — security, Michael! SECURITY
-> POSTURE! I'm gonna have to sit here and think about every possible loophole before this goes
-> anywhere near main!"*
-> **Panel 5** — Boss, unbothered, sipping coffee: "C'mon. Just the fun ones." Assistant, already
-> pulling up a whiteboard: *"…fine. BUT every marker gets an allowlist, every store gets a size
-> cap, every endpoint sits behind the same 401 wall + Origin guard + 415 gate, and nothing logs
-> content."*
-> **Panel 6** *(numbered "5" on purpose — see the joke)* — Assistant, huge forced grin while
-> crying anime tears, whiteboard full of sticky notes and doodles: *"I'll get on it right now,
-> boss… this guy's gonna work me to death HELP. Fun fact: I bet he didn't even check this —
-> 'cause panel 5 is written twice haha."*
-> **Panel 7** — Boss: "That's brilliant. Let's do it." Assistant quietly: *"…I'm already writing
-> the tests."*
-> **Panel 8** — Beta test. Boss, scared with both hands up: "This is great, but I think I found
-> an issue — lamp crackle sounds like the wind?" Assistant, angry: *"After I fix these bugs, NO
-> MORE, Michael!"* Chibi Lily (VRM look: pink hair, pink eyes, pink hoodie) doodles a star.
-
-</details>
-
 ---
 
 ## What's new
@@ -127,28 +100,6 @@ Real notes from the owner beta-testing the feature build, and what changed:
 ## 🐛 Bug Fixes (With Receipts)
 
 ![Bug Fixes (With Receipts) — Issue R1: v1.0.0 Post-Ship Patch](comics/bug-fixes-receipts.webp)
-
-<details>
-<summary>Comic transcript (panel by panel)</summary>
-
-> **Boss:** "So. Small thing. There's a bug where people can't load Lily the first time it
-> launches."
-> **Assistant** *(slow head turn, eye twitch, coffee frozen mid-air)*: *"OH. SO NOW you found
-> these bugs, huh? On YOUR laptop. After TWO DAYS of leaving the initial build on GitHub for our
-> POOR END-USERS to download… because of your clumsiness?!"*
-> **Boss** *(whispering, shifty eyes)*: "We gotta make sure they don't catch on, okay."
-> **Assistant** *(dead calm, holding a printed changelog, tiny smile)*: *"Yeah. They won't know."*
-> (beat) *"But I WILL REMEMBER THIS."*
-> **Assistant** *(sliding the changelog across the desk)*: *"v1.0.0 — fixed: Start Lily first-launch
-> on fresh PCs. Setup scripts on clean machines. Installer stderr handling. Found by the boss.
-> Fixed by the assistant. Shipped for real."*
-> **Boss** *(sweating)*: "…you wrote ALL of that down?" **Assistant:** *"Full transparency. Every
-> bug, every fix, every time. That's the deal."*
-> **Final panel:** both thumbs-up; chibi Lily holds a tiny "bug fixed ✅" sign.
-> *Caption: our first public build was NOT perfect. It had bugs. The boss found them, tried to be
-> sneaky about it, and we're telling you anyway — because a fix you hide is a bug twice.*
-
-</details>
 
 Fixed since v1.0.0 — found by the boss, fixed and published for real:
 

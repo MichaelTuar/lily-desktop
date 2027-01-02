@@ -2817,14 +2817,18 @@ function poseSeiza(st, rig) {
     poseFoot(st, rig, side, new THREE.Vector3(0, -0.10, -1));
   }
 
-  // Hands resting on her thighs.
-  const handY = targetHipY + 0.075 * scale;
-  const handZ = 0.085 * scale;
-  poseIkArm(st, rig, 'left', new THREE.Vector3(0.105 * scale, handY, handZ), new THREE.Vector3(0.55, -0.15, -0.85), {
+  // Hands resting on her thighs — flat palms, not knife-hands (copied from the phone's
+  // tuned poseSeiza: roll each hand ±90° about its finger axis so the palm lies flat
+  // on the thigh, hands a touch further forward toward the knees, elbows flared).
+  const handY = targetHipY + 0.030 * scale;
+  const handZ = 0.18 * scale;
+  poseIkArm(st, rig, 'left', new THREE.Vector3(0.115 * scale, handY, handZ), new THREE.Vector3(0.72, -0.15, -0.68), {
     handDir: new THREE.Vector3(0.02, -0.40, 0.92),
+    handTwist: Math.PI / 2,
   });
-  poseIkArm(st, rig, 'right', new THREE.Vector3(-0.105 * scale, handY, handZ), new THREE.Vector3(-0.55, -0.15, -0.85), {
+  poseIkArm(st, rig, 'right', new THREE.Vector3(-0.115 * scale, handY, handZ), new THREE.Vector3(-0.72, -0.15, -0.68), {
     handDir: new THREE.Vector3(-0.02, -0.40, 0.92),
+    handTwist: -Math.PI / 2,
   });
 }
 

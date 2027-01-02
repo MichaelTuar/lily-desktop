@@ -15,15 +15,17 @@
 // double-talk her. Desk-companion cadence (Dec 24 retune): once-a-day
 // follow-ups, 5-10 min ambient gaps, daily caps, quiet hours.
 const axios = require('axios');
+const { supportsThinking, stripThinkingLeak } = require('./thinking');
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
 const FALLBACK_MODEL = 'gemma4:e4b';
 
 // Collapse whitespace, trim quotes, and strip the self-labels the model likes
 // to add ("lily:", "lily's follow-up:", ...) - the chat window already frames
-// the line as hers, so a label would just be noise.
+// the line as hers, so a label would just be noise. Any leaked reasoning
+// ("Thinking Process: ...") is cut first - a musing is one spoken line.
 function cleanLine(raw) {
-  let line = String(raw == null ? '' : raw).trim().replace(/\s+/g, ' ');
+  let line = stripThinkingLeak(raw).trim().replace(/\s+/g, ' ');
   line = line.replace(/^["'\s]+|["'\s]+$/g, '');
   // Strip self-labels the model likes to add. Two shapes:
   //   "lily: ..." / "lily - ..."                      (name + delimiter direct)
@@ -42,9 +44,12 @@ function cleanLine(raw) {
 // throws on transport/model errors so the scheduler can back off.
 async function generate(prompt, model) {
   const usedModel = model || FALLBACK_MODEL;
+  const payload = { model: usedModel, prompt, stream: false, options: { temperature: 0.85 } };
+  // Thinking models (Qwen3.5+) would otherwise reason inline and speak their "Thinking Process:" out loud
+  if (await supportsThinking(usedModel, OLLAMA_URL)) payload.think = false;
   const res = await axios.post(
     OLLAMA_URL + '/api/generate',
-    { model: usedModel, prompt, stream: false, options: { temperature: 0.85 } },
+    payload,
     { timeout: 90000 },
   );
   const line = cleanLine(res.data && res.data.response);

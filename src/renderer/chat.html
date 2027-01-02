@@ -11,7 +11,10 @@
 <body>
   <div id="chat">
     <div id="chat-header" title="Drag to move this window anywhere on the desktop">
-      <span id="chat-title">Lily</span>
+      <span id="chat-header-left">
+        <button id="chat-cast-back" type="button" title="Switch friend — open the cast picker" aria-label="Switch friend"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span id="chat-title">Lily</span>
+      </span>
       <div id="chat-header-actions">
         <select id="chat-model" title="Model"></select>
         <div id="chat-header-buttons">
@@ -41,7 +44,7 @@
         <input type="radio" name="mic-mode" value="ptt" />
         <span class="setting-text">
           <b>Push to talk</b>
-          <small>Hold the key below (or hold the mic button) to talk; release to stop.</small>
+          <small>Hold the key below (or hold the mic button) to talk; release to stop. While you're typing in the message box, the key just types.</small>
         </span>
       </label>
       <div id="mic-key-row" class="setting-row">
@@ -61,6 +64,22 @@
         <select id="tts-engine-select" title="Which offline TTS engine Lily uses to speak replies"></select>
       </label>
       <div id="tts-engine-status" class="settings-note"></div>
+      <div class="settings-title">Actions in replies</div>
+      <label class="setting-option">
+        <input type="checkbox" id="roleplay-actions-toggle" />
+        <span class="setting-text">
+          <b>Let character use *actions* on their own</b>
+          <small>Off by default: your character only uses *actions* (like *high fives you back*) when you start them. On: they may add small *action* beats like *stretches out on the couch* whenever it fits.</small>
+        </span>
+      </label>
+      <div class="settings-title">Cast picker</div>
+      <label class="setting-option">
+        <input type="checkbox" id="cast-picker-launch-toggle" />
+        <span class="setting-text">
+          <b>Show the cast picker when the app starts</b>
+          <small>Off: Lily opens straight into your last friend. Turn it back on here anytime to get the "Who are you talking to?" picker on the next launch.</small>
+        </span>
+      </label>
       <div class="settings-title">Chat text size</div>
       <div class="setting-row text-size-row">
         <span class="setting-text"><b>Conversation text</b></span>
@@ -226,7 +245,7 @@
     </div>
 
     <div id="chat-voice-row">
-      <select id="voice-select" title="Lily's voice (custom clips from the voices folder)"></select>
+      <select id="voice-select" title="Voice (custom clips from the voices folder)"></select>
       <button id="voice-preview" type="button" title="Hear this voice">▶</button>
       <button id="voice-add" type="button" title="Add a custom voice clip (audio file)">+</button>
       <button id="speak-toggle" type="button" title="Speak replies on or off">On</button>

@@ -11,18 +11,29 @@ const extras = require('./extras');
 const sfx = require('./sfx');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 const https = require('node:https');
 const tls = require('node:tls');
 const { composeFollowUp, composeAmbient } = require('./spontaneous');
 const { extractAttachment, composePrompt, MAX_ATTACHMENTS, MAX_AGGREGATE_RAW_BYTES } = require('./attachments');
+// Layered personality: honesty guardrail -> baked character sheet -> user add-ons
+// -> roleplay rule. Shared with src/llama.js and the personality window.
+const { buildSystemPrompt, normalizeAddon, normalizeCharacter, ADDON_EXAMPLE, CHARACTERS, CHARACTER_ORDER } = require('./characters');
+const store = require('./character-store');
+// Cast init: custom friends + one-time migration of legacy data files into data/characters/lily/.
+try { store.registerCustomCharacters(); store.ensureMigrated(); } catch (e) { console.log('[BACKEND] character store init failed: ' + logSafe(e && e.message, 200)); }
 
 const app = express();
 const PROXY_PORT = Number(process.env.PROXY_PORT) || 3001;
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
 // Review F6: the old default (gemma4:e4b, 6.6 GB) cannot coexist with Chatterbox on a
-// 6 GB card - a request falling through to it would thrash VRAM. lily-g4b is the
-// starter companion persona and fits comfortably. (Env override still wins.)
-const DEFAULT_MODEL = process.env.OLLAMA_MODEL || 'lily-g4b:latest';
+// 6 GB card - a request falling through to it would thrash VRAM. lily-g4b (Gemma 4
+// E2B) fit the card but flunked the honesty stress test (played along with false
+// memories / invented features, did not know basic facts). lily-qwen35 (Qwen3.5-4B
+// abliterated, Q4_K_M, 2.7 GB) is the same VRAM slot and passed 12/12 - see
+// scripts/honesty-stress.mjs and Modelfile.lily-qwen35. (Env override still wins.)
+const DEFAULT_MODEL = process.env.OLLAMA_MODEL || 'lily-qwen35:latest';
 // Optional remote door for the pocket client. When LILY_REMOTE_TOKEN is set, the
 // server opens an HTTPS listener for the phone (TLS + bearer token from non-loopback
 // clients). Unset (the desktop app's normal case) = localhost-only, no auth. Plain
@@ -130,7 +141,13 @@ app.use((req, res, next) => {
   const loopback = ip === '127.0.0.1' || ip === '::1';
   if (loopback) return next();
   const auth = String(req.headers['authorization'] || '');
-  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  let token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token && req.path && req.path.startsWith('/games')) {
+    const cookie = String(req.headers.cookie || '');
+    const m = cookie.match(/(?:^|;\s*)lilyg=([^;]+)/);
+    if (m) { try { if (decodeURIComponent(m[1]) === REMOTE_TOKEN) token = REMOTE_TOKEN; } catch (e) {} }
+    if (!token) { try { if (new URL(req.url, 'http://x').searchParams.get('token') === REMOTE_TOKEN) token = REMOTE_TOKEN; } catch (e) {} }
+  }
   if (token && token === REMOTE_TOKEN) return next();
   res.status(401).json({ error: 'unauthorized' });
 });
@@ -179,7 +196,7 @@ app.get('/api/health', async (_req, res) => {
     defaultModel: DEFAULT_MODEL,
     tts: { engine: 'pockettts', engines: await listEngines(), voices: listVoices().length },
     stt: { engine: 'faster-whisper-base.en' },
-    memory: { facts: readMemory().facts.length },
+    memory: { facts: readMemory(store.readActiveCharacter()).facts.length },
   });
 });
 
@@ -189,7 +206,7 @@ app.get('/api/health', async (_req, res) => {
 // gated like every other /api route (remote guard above); never logged.
 app.get('/api/memory/fresh', (_req, res) => {
   try {
-    const facts = readMemory().facts || [];
+    const facts = readMemory(store.readActiveCharacter()).facts || [];
     const now = Date.now();
     for (let i = facts.length - 1; i >= 0; i--) {
       const f = facts[i];
@@ -208,27 +225,31 @@ app.get('/api/memory/fresh', (_req, res) => {
 // Image attachments need a multimodal model (e.g. gemma4:e4b, qwen3.5:4b).
 // If the selected model cannot see images, a vision model is picked for that
 // one reply and reported back as `modelUsed`.
-const capsCache = new Map();
-const CAPS_TTL_MS = 60 * 1000;
-
-async function modelCapabilities(name) {
-  const key = String(name || '');
-  const hit = capsCache.get(key);
-  if (hit && Date.now() - hit.at < CAPS_TTL_MS) return hit.caps;
-  let caps = [];
-  try {
-    const res = await axios.post(`${OLLAMA_URL}/api/show`, { model: key }, { timeout: 15000 });
-    if (res.data && Array.isArray(res.data.capabilities)) caps = res.data.capabilities;
-  } catch (e) {
-    caps = [];
-  }
-  capsCache.set(key, { caps, at: Date.now() });
-  return caps;
-}
-
+// Capability lookup is shared with the helper callers (spontaneous, diary,
+// memory) through backend/thinking.js.
+const thinking = require('./thinking');
+async function modelCapabilities(name) { return thinking.modelCapabilities(name, OLLAMA_URL); }
 async function hasVision(name) {
   const caps = await modelCapabilities(name);
   return caps.includes('vision');
+}
+
+// Thinking models (Qwen3.5 and co.): Ollama's chat template opens a hidden
+// thinking block by default, which eats the reply budget and delays speech.
+// We only pass `think: false` for models that actually advertise the capability,
+// so every other model keeps the byte-identical payload it had before.
+async function supportsThinking(name) { return thinking.supportsThinking(name, OLLAMA_URL); }
+const stripThinkingLeak = thinking.stripThinkingLeak;
+
+async function evictOllama() {
+  try {
+    const ps = await axios.get(`${OLLAMA_URL}/api/ps`, { timeout: 1500 });
+    const names = ((ps.data && ps.data.models) || []).map((m) => m.name).filter(Boolean);
+    for (const name of names) {
+      try { await axios.post(`${OLLAMA_URL}/api/generate`, { model: name, keep_alive: 0 }, { timeout: 2000 }); } catch (e) {}
+    }
+    if (names.length) console.log(`[BACKEND] ollama evicted before gpu voice (${names.length} model)`);
+  } catch (e) {}
 }
 
 async function resolveVisionModel(requested) {
@@ -271,39 +292,49 @@ function sanitizeImagePayloads(images) {
 const PERSONA_FILE = process.env.LILY_PERSONA_FILE
   ? path.resolve(process.env.LILY_PERSONA_FILE)
   : path.join(__dirname, '..', 'data', 'persona.json');
-// The example persona is a single source of truth (src/persona-example.js) —
-// the desktop personality window serves the same text over its IPC bridge.
-const { PERSONA_EXAMPLE } = require('../src/persona-example');
+// The add-on example is shared with the desktop personality window through
+// backend/characters.js (ADDON_EXAMPLE). The baked Lily/Noah sheets live there too.
 
 // Always-on honesty guardrail: rides in the system field for EVERY model and
 // persona, so a small local GGUF never invents facts/features to agree with a
 // false premise ("whales on the moon", "the iPhone 16 has scuba mode"). Prompt
 // level only - it steers the model, it cannot mathematically guarantee a reply.
 // Content-blind log rule: never log prompt/reply text.
-const HONESTY_GUARDRAIL = 'Honesty guardrail (always applies): Never invent facts, features, events, places or memories to agree with the user. If the user claims something impossible, strange, or that you do not recognize (for example an animal living on the moon, or a made-up feature on a phone), do not play along and do not guess: say plainly that you are confused or do not think that is real, and ask the user to explain. It is always better to say "I do not know" than to make something up.';
+// The text now lives in backend/honesty.js so src/llama.js (the Electron main
+// direct path) attaches the exact same guardrail - previously only this file did.
 
-function loadPersona() {
+// Per-character persona: data/characters/<id>/persona.json (LILY_PERSONA_FILE still overrides for tests).
+function personaPath(character) {
+  return process.env.LILY_PERSONA_FILE ? PERSONA_FILE : store.charFile(normalizeCharacter(character), 'persona');
+}
+function loadPersona(character) {
+  const charKey = normalizeCharacter(character || store.readActiveCharacter());
   try {
     // Trim a UTF-8 BOM first: Windows editors (Notepad / PowerShell) can save
     // persona.json with one, and JSON.parse would silently fail -> empty persona.
-    const rawPersona = String(fs.readFileSync(PERSONA_FILE, 'utf8')).replace(/^\uFEFF/, '');
+    const rawPersona = String(fs.readFileSync(personaPath(charKey), 'utf8')).replace(/^\uFEFF/, '');
     const p = JSON.parse(rawPersona);
     return {
       prompt: (p && typeof p.prompt === 'string') ? p.prompt.slice(0, 8000) : '',
       temperature: (p && Number.isFinite(p.temperature)) ? Math.max(0, Math.min(2, p.temperature)) : null,
       numCtx: (p && [2048, 4096, 8192].includes(p.numCtx)) ? p.numCtx : null,
+      character: charKey,
     };
-  } catch (e) { return { prompt: '', temperature: null, numCtx: null }; }
+  } catch (e) { return { prompt: '', temperature: null, numCtx: null, character: charKey }; }
 }
 
-app.get('/api/persona', (_req, res) => {
-  const p = loadPersona();
-  res.json({ prompt: p.prompt, temperature: p.temperature, numCtx: p.numCtx, example: PERSONA_EXAMPLE });
+app.get('/api/persona', (req, res) => {
+  const charKey = normalizeCharacter((req.query && req.query.character) || store.readActiveCharacter());
+  const p = loadPersona(charKey);
+  // Only the user's add-on layer is shown/stored; legacy full-persona saves
+  // are stripped so the baked sheet is never sent twice.
+  res.json({ prompt: normalizeAddon(p.prompt), temperature: p.temperature, numCtx: p.numCtx, character: charKey, example: ADDON_EXAMPLE });
 });
 
 app.post('/api/persona', (req, res) => {
   const body = req.body || {};
-  let prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  const charKey = normalizeCharacter(body.character || store.readActiveCharacter());
+  let prompt = normalizeAddon(typeof body.prompt === 'string' ? body.prompt : '');
   if (prompt.length > 8000) prompt = prompt.slice(0, 8000);
   let temperature = null;
   const t = Number(body.temperature);
@@ -313,9 +344,10 @@ app.post('/api/persona', (req, res) => {
   let numCtx = null;
   if ([2048, 4096, 8192].includes(Number(body.numCtx))) numCtx = Number(body.numCtx);
   try {
-    fs.mkdirSync(path.dirname(PERSONA_FILE), { recursive: true });
-    fs.writeFileSync(PERSONA_FILE, JSON.stringify({ prompt, temperature, numCtx }, null, 2) + '\n', 'utf8');
-    console.log(`[BACKEND] persona saved (${prompt.length} chars, temperature=${temperature}, numCtx=${numCtx})`);
+    const file = personaPath(charKey);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ prompt, temperature, numCtx }, null, 2) + '\n', 'utf8');
+    console.log(`[BACKEND] persona saved for ${charKey} (${prompt.length} chars, temperature=${temperature}, numCtx=${numCtx})`);
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ ok: false, error: 'Could not save the persona file.' });
@@ -423,7 +455,8 @@ app.post('/api/clipboard', (req, res) => {
 
 // --- Chat Endpoint ---
 app.post('/api/chat', async (req, res) => {
-  const { message, model, images, attachments, userMessage } = req.body || {};
+  const { message, model, images, attachments, userMessage, character: reqCharacter } = req.body || {};
+  const charKey = normalizeCharacter(reqCharacter || store.readActiveCharacter());
 
   if (!message || typeof message !== 'string' || !message.trim()) {
     res.status(400).json({ error: 'Message is required.' });
@@ -496,7 +529,7 @@ app.post('/api/chat', async (req, res) => {
     // Memory: attach durable facts from data/memory.json (when present) so
     // she weaves past conversations in naturally. The preview log above
     // still shows the raw user message.
-    const memory = memoryBlock(message);
+    const memory = memoryBlock(message, charKey);
     if (memory) console.log('[BACKEND] memory block attached');
 
     // Clipboard (Remind-Me): only when THIS turn is about reminders/agenda, and
@@ -513,11 +546,15 @@ app.post('/api/chat', async (req, res) => {
     // options. Empty prompt = current behavior. F2: char count only, never words.
     // The gated clipboard reference (when relevant) rides in the same system
     // field so the conversation prompt stays purely the user's words.
-    const persona = loadPersona();
-    const systemParts = [HONESTY_GUARDRAIL];
-    if (persona.prompt) {
-      systemParts.push(persona.prompt);
-      console.log(`[BACKEND] persona applied (${persona.prompt.length} chars)`);
+    const persona = loadPersona(charKey);
+    // Layered personality (backend/characters.js): guardrail + baked character
+    // sheet + user add-ons (if any) + the global roleplay rule. Same on every path.
+    const addon = normalizeAddon(persona.prompt);
+    // Opt-in chat setting: allow Lily to add small *actions* on her own (default: user-initiated only).
+    const freeActions = !!(req.body && req.body.freeActions === true);
+    const systemParts = [buildSystemPrompt(addon, persona.character, { freeActions })];
+    if (addon) {
+      console.log(`[BACKEND] persona applied (${addon.length} chars)`);
     }
     if (clip) {
       systemParts.push(clip);
@@ -525,7 +562,7 @@ app.post('/api/chat', async (req, res) => {
     }
     // Diary margin replies (Keepsakes -> Reply to her diary): private reference,
     // attached only on diary-flavoured turns so unrelated chats stay clean.
-    const diaryRef = extras.diaryRepliesBlock(currentUserText, listDiaryEntries());
+    const diaryRef = extras.diaryRepliesBlock(currentUserText, listDiaryEntries(charKey));
     if (diaryRef) {
       systemParts.push(diaryRef);
       console.log('[BACKEND] diary replies context attached (system)');
@@ -541,9 +578,19 @@ app.post('/api/chat', async (req, res) => {
     if (persona.temperature !== null) opts.temperature = persona.temperature;
     if (persona.numCtx !== null) opts.num_ctx = persona.numCtx;
     if (Object.keys(opts).length > 0) payload.options = opts;
+    // Qwen3.5-style thinking models: reply directly, don't burn tokens on an
+    // invisible reasoning block (non-thinking models never see this field).
+    if (await supportsThinking(usedModel)) payload.think = false;
+    const voiceEngine = typeof (req.body && req.body.engine) === 'string' ? String(req.body.engine).slice(0, 40) : '';
+    if (/^chatterbox/i.test(voiceEngine)) payload.keep_alive = 0;
     const ollamaResponse = await axios.post(`${OLLAMA_URL}/api/generate`, payload);
 
-    let responseText = String(ollamaResponse.data.response || '');
+    // Safety net: if a model prints its reasoning into the visible text anyway, cut it before
+    // any marker parsing below (never log the content, only how much was dropped).
+    const rawReply = String(ollamaResponse.data.response || '');
+    const cleanedReply = stripThinkingLeak(rawReply);
+    if (cleanedReply !== rawReply) console.log('[BACKEND] stripped leaked thinking text (' + (rawReply.length - cleanedReply.length) + ' chars)');
+    let responseText = cleanedReply;
     // [NOTE: ...] → clipboard, [LOOP: ...] → open loops (poor-man's tool calls).
     // Both markers are stripped from the reply so the user never sees the
     // machinery; F2: counts only. [DOODLE: id] is different: a valid id becomes
@@ -602,12 +649,54 @@ app.post('/api/chat', async (req, res) => {
   }
 });
 
+function gpuFreeMiB() {
+  try {
+    const out = execFileSync('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'], { timeout: 800, encoding: 'utf8', windowsHide: true });
+    const vals = String(out).split(/\r?\n/).map((s) => Number(String(s).trim())).filter((n) => Number.isFinite(n));
+    return vals.length ? Math.min(...vals) : null;
+  } catch (e) { return null; }
+}
+const WARM_MIN_FREE_MIB = 3000;
+
+app.post('/api/chat/warm', async (req, res) => {
+  const requested = (req.body && typeof req.body.model === 'string' && req.body.model.trim()) ? logSafe(req.body.model, 120) : DEFAULT_MODEL;
+  try {
+    const ps = await axios.get(`${OLLAMA_URL}/api/ps`, { timeout: 1500 });
+    const loaded = ((ps.data && ps.data.models) || []).length;
+    if (loaded) { res.json({ ok: true, skipped: true }); return; }
+    const free = gpuFreeMiB();
+    if (free !== null && free < WARM_MIN_FREE_MIB) {
+      console.log(`[BACKEND] brain warm skipped (low free VRAM: ${free} MiB)`);
+      res.json({ ok: true, skipped: 'vram' });
+      return;
+    }
+    const charKey = normalizeCharacter((req.body && req.body.character) || store.readActiveCharacter());
+    const persona = loadPersona(charKey);
+    const addon = normalizeAddon(persona.prompt);
+    const freeActions = !!(req.body && req.body.freeActions === true);
+    const payload = {
+      model: requested,
+      prompt: 'hi',
+      system: buildSystemPrompt(addon, persona.character, { freeActions }),
+      stream: false,
+      keep_alive: '5m',
+      options: { num_predict: 1 },
+    };
+    if (persona.numCtx !== null) payload.options.num_ctx = persona.numCtx;
+    if (await supportsThinking(requested)) payload.think = false;
+    axios.post(`${OLLAMA_URL}/api/generate`, payload, { timeout: 30000 }).catch(() => {});
+    console.log(`[BACKEND] brain warm requested (${logSafe(requested, 80)})`);
+    res.json({ ok: true });
+  } catch (e) { res.json({ ok: false }); }
+});
+
 // --- Memory journal: distill durable facts from a session transcript --------
 // The chat window calls this every few messages with the session transcript;
 // the local model extracts lasting facts into data/memory.json. Fully offline
 // - the only "cloud" is 127.0.0.1. Fire-and-forget from the UI's perspective.
 app.post('/api/journal', async (req, res) => {
-  const { messages, model } = req.body || {};
+  const { messages, model, character: reqCharacter } = req.body || {};
+  const charKey = normalizeCharacter(reqCharacter || store.readActiveCharacter());
   if (!Array.isArray(messages)) {
     res.status(400).json({ error: 'messages array is required.' });
     return;
@@ -615,10 +704,10 @@ app.post('/api/journal', async (req, res) => {
   try {
     // Model name: string only, control-collapsed, bounded (F12).
     const jmodel = typeof model === 'string' && model.trim() ? logSafe(model, 120) : undefined;
-    const result = await journalSession(messages, jmodel);
+    const result = await journalSession(messages, jmodel, charKey);
     // Diary piggyback: at most one entry per day, on the first roll with
     // enough conversation. Fire-and-forget - never delays or breaks the roll.
-    writeDiaryEntry(messages, jmodel)
+    writeDiaryEntry(messages, jmodel, charKey)
       .catch((err) => console.log('[DIARY] skipped: ' + logSafe(err && err.message, 300)));
     res.json({ ok: true, added: result.added, total: result.total });
   } catch (error) {
@@ -653,6 +742,14 @@ function listAvatars() {
   }
 }
 
+// --- Cast: the friends you can talk to (built-in + user-added) ---------------
+app.get('/api/characters', (_req, res) => {
+  res.json({ active: store.readActiveCharacter(), characters: store.listRoster() });
+});
+app.get('/api/active-character', (_req, res) => {
+  res.json({ active: store.readActiveCharacter() });
+});
+
 app.get('/api/avatars', (_req, res) => {
   res.json({ avatars: listAvatars(), avatarsDir: AVATARS_DIR });
 });
@@ -677,6 +774,66 @@ app.get('/api/avatar', (req, res) => {
   fs.createReadStream(full).pipe(res);
 });
 
+// --- Lily's Game Night: the desktop prototype games, played on the phone ------
+// The ten standalone game HTML files stay on the PC's Desktop folder (never copied
+// into the repo). The phone's Game Night screen loads them in a WebView from this
+// authenticated door; relative voiceclips/ and Bouquet-backgrounds/ resolve under
+// /games/... too. Only the exact game HTML files and the two asset folders are
+// ever served - every other Desktop path is refused.
+const GAMES_ROOT = path.join(os.homedir(), 'Desktop');
+const GAME_FILES = [
+  { id: 'bouquet', label: 'Bouquet', file: "Bouquet - Lily's Game Night.html" },
+  { id: 'petal-drop', label: 'Petal Drop', file: "Assistant.exe - Petal Drop - Lily's Game Night.html" },
+  { id: 'minigolf', label: 'Mini Golf', file: "Mini Golf - Lily's Game Night.html" },
+  { id: 'pool', label: 'Pool', file: "Pool - Lily's Game Night.html" },
+  { id: 'bingo', label: 'Bingo', file: "Bingo - Lily's Game Night.html" },
+  { id: 'chess', label: 'Chess', file: "Chess - Lily's Game Night.html" },
+  { id: 'checkers', label: 'Checkers', file: "Checkers - Lily's Game Night.html" },
+  { id: 'petal-four', label: 'Petal Four', file: "Petal Four - Lily's Game Night.html" },
+  { id: 'cheat', label: 'Cheat', file: "Cheat - Lily's Game Night.html" },
+  { id: 'petal-fleet', label: 'Petal Fleet', file: "Petal Fleet - Lily's Game Night.html" },
+];
+const GAME_ASSET_DIRS = ['voiceclips', 'Bouquet-backgrounds'];
+const GAME_MIME = {
+  '.html': 'text/html; charset=utf-8', '.wav': 'audio/wav', '.webp': 'image/webp', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.mp4': 'video/mp4',
+};
+
+app.get('/api/games', (_req, res) => {
+  const games = GAME_FILES
+    .filter((g) => { try { return fs.existsSync(path.join(GAMES_ROOT, g.file)); } catch (e) { return false; } })
+    .map((g) => ({ id: g.id, label: g.label, file: g.file }));
+  res.json({ games });
+});
+
+app.use('/games', (req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.status(405).json({ error: 'method not allowed' }); return; }
+  let rel;
+  try { rel = decodeURIComponent(req.path || ''); } catch (e) { res.status(400).json({ error: 'bad path' }); return; }
+  rel = rel.replace(/^[/\\]+/, '');
+  const segs = rel.split(/[\\/]+/).filter(Boolean);
+  const isGameFile = segs.length === 1 && GAME_FILES.some((g) => g.file === segs[0]);
+  const isAsset = segs.length >= 2 && GAME_ASSET_DIRS.includes(segs[0]) && segs.every((x) => x && x !== '.' && x !== '..');
+  if (!isGameFile && !isAsset) { res.status(404).json({ error: 'not found' }); return; }
+  const root = path.resolve(GAMES_ROOT);
+  const target = path.resolve(root, segs.join(path.sep));
+  if (!target.startsWith(root + path.sep)) { res.status(403).json({ error: 'forbidden' }); return; }
+  let stat;
+  try { stat = fs.statSync(target); } catch (e) { stat = null; }
+  if (!stat || !stat.isFile()) { res.status(404).json({ error: 'not found' }); return; }
+  if (isGameFile && REMOTE_TOKEN && req.query && req.query.token === REMOTE_TOKEN) {
+    res.setHeader('Set-Cookie', 'lilyg=' + encodeURIComponent(REMOTE_TOKEN) + '; Path=/games; HttpOnly; Secure; SameSite=Strict');
+  }
+  res.setHeader('Content-Type', GAME_MIME[path.extname(target).toLowerCase()] || 'application/octet-stream');
+  res.setHeader('Content-Length', String(stat.size));
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (req.method === 'HEAD') { res.end(); return; }
+  fs.createReadStream(target).on('error', () => { try { res.destroy(); } catch (e) {} }).pipe(res);
+});
+
 // --- Soul: the phone's window into her spontaneous speech ---------------------
 // The desktop's scheduler owns the same guardrails; this endpoint lets the
 // phone ASK for whatever is due, sharing the SAME state file — desktop and
@@ -687,14 +844,14 @@ app.get('/api/avatar', (req, res) => {
 // "companion at your desk" rhythm, not the old sparse 45-120 min. Model
 // default is the companion persona — NEVER gemma4:e4b (F6, SECURITY-REVIEW).
 // Test/ops hook: the security suite uses a temp soul-state file.
-const SPONT_FILE = process.env.LILY_SPONT_FILE
-  ? path.resolve(process.env.LILY_SPONT_FILE)
-  : path.join(__dirname, '..', 'data', 'spontaneous.json');
+function spontFileSrv() {
+  return process.env.LILY_spontFileSrv() ? path.resolve(process.env.LILY_spontFileSrv()) : path.join(store.charDir(store.readActiveCharacter()), 'spontaneous.json');
+}
 const SOUL_DEFAULT_MODEL = process.env.LILY_SOUL_MODEL || 'lily-g4b:latest';
 
 function loadSpontState() {
   try {
-    const s = JSON.parse(fs.readFileSync(SPONT_FILE, 'utf8'));
+    const s = JSON.parse(fs.readFileSync(spontFileSrv(), 'utf8'));
     if (s && typeof s === 'object') {
       return {
         lastFollowUpAt: Number(s.lastFollowUpAt) || 0,
@@ -711,15 +868,15 @@ function loadSpontState() {
 
 function writeSpontState(st) {
   try {
-    fs.mkdirSync(path.dirname(SPONT_FILE), { recursive: true });
-    fs.writeFileSync(SPONT_FILE, JSON.stringify(st, null, 2) + '\n', 'utf8');
+    fs.mkdirSync(path.dirname(spontFileSrv()), { recursive: true });
+    fs.writeFileSync(spontFileSrv(), JSON.stringify(st, null, 2) + '\n', 'utf8');
   } catch (e) { /* best-effort, like the desktop's */ }
 }
 
 // The newest memory fact old enough to ask about (12h-10d) that she has not
 // already followed up on — the desktop's eligibleFact, mirrored exactly.
 function eligibleFact(st) {
-  const facts = (readMemory().facts) || [];
+  const facts = (readMemory(store.readActiveCharacter()).facts) || [];
   const tried = new Set((st.triedFacts || []).map((t) => (t && t.text) || ''));
   for (let i = facts.length - 1; i >= 0; i--) {
     const f = facts[i];
@@ -864,6 +1021,7 @@ app.post('/api/speak', async (req, res) => {
   }
 
   try {
+    if (/^chatterbox/i.test(engineId)) await evictOllama();
     // Mood->voice (#1): optional exaggeration (0..1) for Chatterbox Turbo;
     // engines without the param simply ignore it.
     const exagg = req.body && req.body.exaggeration != null ? Number(req.body.exaggeration) : 0;
@@ -1016,14 +1174,14 @@ app.post('/api/sketchbook', (req, res) => {
 
 // --- Extras: keepsakes (Question Jar + replies to her diary) --------------------
 app.get('/api/keepsakes', (_req, res) => {
-  const store = extras.loadKeepsakes();
-  const byDate = extras.repliesByDate(store);
-  const diary = listDiaryEntries().map((e) => ({
+  const kstore = extras.loadKeepsakes();
+  const byDate = extras.repliesByDate(kstore);
+  const diary = listDiaryEntries(store.readActiveCharacter()).map((e) => ({
     date: e.date,
     text: e.text,
     reply: byDate[e.date] ? byDate[e.date].text : '',
   }));
-  res.json({ today: extras.jarToday(), jar: store.jar.slice().reverse(), diary });
+  res.json({ today: extras.jarToday(), jar: kstore.jar.slice().reverse(), diary });
 });
 
 app.post('/api/keepsakes/jar', (req, res) => {

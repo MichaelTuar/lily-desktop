@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+<title>Who are you talking to?</title>
+<style>
+  :root { --bg:#1b1530; --panel:#251d42; --card:#2f2554; --card-hover:#3a2f66; --line:rgba(255,255,255,.12); --text:#f4eefc; --muted:#b8aad6; --accent:#c79bff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; }
+  body { background: radial-gradient(1100px 600px at 15% -10%, #34275f 0%, var(--bg) 55%, #120e22 100%); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+  header { padding: 22px 26px 10px; }
+  h1 { margin:0; font-size: 22px; font-weight: 700; letter-spacing: .2px; }
+  .sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  #grid-wrap { flex: 1; overflow-y: auto; padding: 12px 26px 8px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+  .card { position: relative; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 13px 12px; color: var(--text); cursor: pointer; transition: background .15s, border-color .15s, transform .12s; font: inherit; min-height: 132px; display:flex; flex-direction:column; gap:6px; }
+  .card:hover { background: var(--card-hover); border-color: rgba(255,255,255,.3); transform: translateY(-1px); }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .badge { width: 42px; height: 42px; border-radius: 50%; display:flex; align-items:center; justify-content:center; font-size: 19px; font-weight: 800; color: #1a1430; }
+  .badge svg { display:block; }
+  .cname { font-size: 15px; font-weight: 700; }
+  .ctag { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
+  .chip { display:inline-block; font-size: 10px; padding: 2px 7px; border-radius: 99px; background: rgba(255,255,255,.1); color: var(--text); margin-top: auto; align-self: flex-start; }
+  .chip.last { background: rgba(199,155,255,.22); color: #ecdfff; }
+  .del { position:absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: rgba(0,0,0,.25); color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; }
+  .del:hover { color:#fff; background: #a33a5a; border-color:#a33a5a; }
+  .add { align-items: center; justify-content: center; text-align:center; border-style: dashed; background: transparent; }
+  .add .plus { font-size: 28px; line-height: 1; color: var(--accent); }
+  .add .ctag { color: var(--muted); }
+  footer { display:flex; align-items:center; justify-content:space-between; gap: 14px; padding: 12px 26px 16px; border-top: 1px solid var(--line); background: rgba(0,0,0,.14); }
+  footer label { display:flex; align-items:center; gap: 8px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+  .btn { border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); padding: 8px 14px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; }
+  .btn:hover { background: rgba(255,255,255,.16); }
+  .btn.primary { background: #6b4bd6; border-color: #8a6ff0; }
+  .btn.primary:hover { background: #7c5ce8; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  /* wizard */
+  #wizard { display: none; flex-direction: column; gap: 10px; }
+  #wizard.open { display: flex; }
+  #grid-view.hidden { display: none; }
+  .field { display:flex; flex-direction:column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .field input[type=text], .field textarea, .field select { background: #1e1737; border: 1px solid var(--line); border-radius: 9px; color: var(--text); padding: 8px 10px; font: inherit; font-size: 13px; }
+  .field textarea { min-height: 108px; resize: vertical; }
+  .row { display:flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row .field { flex: 1; min-width: 120px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display:flex; align-items:center; gap: 10px; justify-content: space-between; }
+  .step .meta { font-size: 12.5px; color: var(--muted); overflow:hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step .meta b { color: var(--text); font-weight: 600; }
+  .wiz-actions { display:flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+  .err { color: #ffb3c1; font-size: 12.5px; min-height: 16px; }
+  .swatches { display:flex; gap: 6px; flex-wrap: wrap; }
+  .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .swatch.sel { border-color: #fff; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Who are you talking to?</h1>
+    <p class="sub">Everyone has their own chat, voice, memories and add-ons — pick a friend to begin.</p>
+  </header>
+
+  <div id="grid-wrap">
+    <div id="grid-view">
+      <div id="grid"></div>
+    </div>
+    <div id="wizard">
+      <div class="step">
+        <div class="meta"><b>1 · Avatar</b> <span id="av-name">No avatar chosen yet</span></div>
+        <button class="btn" id="av-browse" type="button">Browse…</button>
+      </div>
+      <div class="step">
+        <div class="meta"><b>2 · Voice</b> <span id="vo-name">No voice clip chosen yet</span></div>
+        <button class="btn" id="vo-browse" type="button">Browse…</button>
+      </div>
+      <div class="row">
+        <label class="field" style="flex:1.3">or use an existing voice
+          <select id="vo-existing"><option value="">— none —</option></select>
+        </label>
+        <label class="field" style="flex:1">Flower
+          <select id="w-flower"></select>
+        </label>
+        <label class="field" style="max-width:84px">Colour
+          <input id="w-color" type="color" value="#8b5cd6" style="height:34px;padding:2px;background:#1e1737;border:1px solid var(--line);border-radius:9px;" />
+        </label>
+      </div>
+      <label class="field">Name *
+        <input id="w-name" type="text" maxlength="40" placeholder="e.g. Mochi" />
+      </label>
+      <label class="field">Tagline
+        <input id="w-tag" type="text" maxlength="80" placeholder="The rainy-day punster" />
+      </label>
+      <label class="field">Who are they? (their personality — likes, how they talk, what they care about)
+        <textarea id="w-personality" maxlength="6000" placeholder="You are Mochi, a calm friend who loves rain, bad puns and card games. You speak softly, tell short jokes, and always remember what I was working on…"></textarea>
+      </label>
+      <div class="err" id="w-err"></div>
+      <div class="wiz-actions">
+        <button class="btn" id="w-cancel" type="button">Back</button>
+        <button class="btn primary" id="w-save" type="button">Create friend</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <label><input id="on-launch" type="checkbox" /> Show this picker when the app starts</label>
+    <button class="btn primary" id="continue-btn" type="button">Continue</button>
+  </footer>
+
+<script>
+(() => {
+  const api = window.lilyCast;
+  const $ = (id) => document.getElementById(id);
+  const FLOWERS = ['lily', 'clover', 'violet', 'iris', 'lotus', 'marigold', 'star', 'rose', 'daisy', 'tulip'];
+  // Same flower art as Lily's Game Night (inline SVG) - works for every flower on every Windows font set,
+  // unlike the newer emoji (iris / lotus) which rendered as empty boxes in the cast picker.
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function makeFlowerSvg(kind, size, clr) {
+    const s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('width', size); s.setAttribute('height', size);
+    s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false');
+    const g = document.createElementNS(SVGNS, 'g'); s.appendChild(g);
+    const add = (tag, attrs) => { const el = document.createElementNS(SVGNS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); g.appendChild(el); return el; };
+    const fill = clr || '#1a1430';
+    const petal = (d, rot, op) => add('path', { d, fill, opacity: op == null ? 1 : op, transform: 'rotate(' + rot + ' 50 50)' });
+    if (kind === 'lily' || kind === 'tulip') {
+      for (let i = 0; i < 6; i++) petal('M50 50 C41 40 40 25 50 11 C60 25 59 40 50 50 Z', i * 60, i % 2 ? 0.82 : 1);
+      add('circle', { cx: 50, cy: 50, r: 6, fill: '#f6c84c' });
+    } else if (kind === 'iris') {
+      for (const d of [0, 120, 240]) petal('M50 50 C33 55 22 70 28 87 C43 83 52 68 50 50 Z', d, 0.9);
+      for (const d of [-26, 0, 26]) petal('M50 52 C40 36 42 15 50 9 C58 15 60 36 50 52 Z', d, 1);
+      add('circle', { cx: 50, cy: 50, r: 4.5, fill: '#f6c84c' });
+      add('path', { d: 'M50 50 L50 62', fill: 'none', stroke: '#f6c84c', 'stroke-width': 3, 'stroke-linecap': 'round' });
+    } else if (kind === 'violet' || kind === 'violet-flower') {
+      for (let i = 0; i < 5; i++) add('ellipse', { cx: 50, cy: 25, rx: 14.5, ry: 19, fill, opacity: i % 2 ? 0.88 : 1, transform: 'rotate(' + (i * 72) + ' 50 50)' });
+      add('circle', { cx: 50, cy: 50, r: 8, fill: '#f6c84c' });
+      add('circle', { cx: 50, cy: 50, r: 3, fill: '#8a5a1a' });
+    } else if (kind === 'lotus') {
+      for (let i = 0; i < 5; i++) petal('M50 52 C35 44 32 24 50 9 C68 24 65 44 50 52 Z', i * 72, 0.82);
+      for (let i = 0; i < 5; i++) { const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', 'M50 52 C37 44 35 28 50 14 C65 28 63 44 50 52 Z'); p.setAttribute('fill', fill); p.setAttribute('transform', 'rotate(' + (i * 72 + 36) + ' 50 50) translate(50 50) scale(.58) translate(-50 -50)'); g.appendChild(p); }
+      add('circle', { cx: 50, cy: 50, r: 5, fill: '#f6c84c' });
+    } else if (kind === 'marigold') {
+      for (let ring = 0; ring < 2; ring++) {
+        for (let i = 0; i < 10; i++) add('ellipse', { cx: 50, cy: 50 - (ring ? 22 : 28), rx: ring ? 5 : 6.5, ry: ring ? 11 : 16, fill, opacity: ring ? 0.95 : 0.8, transform: 'rotate(' + (i * 36 + (ring ? 18 : 0)) + ' 50 50)' });
+      }
+      add('circle', { cx: 50, cy: 50, r: 9, fill: '#f6c84c' });
+    } else if (kind === 'clover') {
+      for (let i = 0; i < 4; i++) add('ellipse', { cx: 50, cy: 32, rx: 13, ry: 19, fill, opacity: 0.95, transform: 'rotate(' + (i * 90) + ' 50 50)' });
+      add('circle', { cx: 50, cy: 50, r: 4.5, fill: '#f6c84c' });
+    } else if (kind === 'star') {
+      add('path', { d: 'M50 8 L60 36 L90 38 L66 56 L74 86 L50 69 L26 86 L34 56 L10 38 L40 36 Z', fill });
+      add('circle', { cx: 50, cy: 52, r: 6, fill: '#fff3c4' });
+    } else if (kind === 'rose') {
+      for (let i = 0; i < 7; i++) add('ellipse', { cx: 50, cy: 28, rx: 13, ry: 19, fill, opacity: i % 2 ? 0.85 : 1, transform: 'rotate(' + (i * 51.43) + ' 50 50)' });
+      add('circle', { cx: 50, cy: 50, r: 9, fill, opacity: 0.75 });
+      add('circle', { cx: 50, cy: 50, r: 4, fill: '#f6c84c' });
+    } else if (kind === 'daisy') {
+      for (let i = 0; i < 10; i++) add('ellipse', { cx: 50, cy: 26, rx: 6, ry: 17, fill, opacity: 0.95, transform: 'rotate(' + (i * 36) + ' 50 50)' });
+      add('circle', { cx: 50, cy: 50, r: 9, fill: '#f6c84c' });
+    } else {
+      for (let i = 0; i < 6; i++) petal('M50 50 C41 40 40 25 50 11 C60 25 59 40 50 50 Z', i * 60, i % 2 ? 0.82 : 1);
+      add('circle', { cx: 50, cy: 50, r: 6, fill: '#f6c84c' });
+    }
+    return s;
+  }
+  let state = { active: 'lily', characters: [], pickerOnLaunch: true };
+  let wizardAvatar = null, wizardVoice = null;
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function render() {
+    const grid = $('grid'); grid.textContent = '';
+    const chars = state.characters.slice().sort((a, b) => (a.active ? -1 : 0) - (b.active ? -1 : 0) || (b.lastTs || 0) - (a.lastTs || 0));
+    for (const c of chars) {
+      const card = el('button', 'card' + (c.active ? ' active' : '')); card.type = 'button';
+      const badge = el('span', 'badge'); badge.style.background = c.color || '#8b5cd6';
+      badge.appendChild(makeFlowerSvg(c.flower, 28, '#1a1430'));
+      card.appendChild(badge);
+      card.appendChild(el('div', 'cname', c.name));
+      card.appendChild(el('div', 'ctag', c.tagline || (c.custom ? 'Your own friend' : '')));
+      const ch = el('span', 'chip' + (c.active ? ' last' : ''), c.active ? 'Last talked to' : (c.custom ? 'Your friend' : (c.hasHistory ? 'Chat history' : 'Say hi')));
+      card.appendChild(ch);
+      card.addEventListener('click', () => { api.choose(c.id); });
+      if (c.custom) {
+        const del = el('button', 'del', '×'); del.type = 'button'; del.title = 'Remove this friend (their chat is kept in trash)';
+        del.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          if (!confirm('Remove ' + c.name + '? Their chat thread is moved to trash.')) return;
+          await api.deleteCustom(c.id); await refresh();
+        });
+        card.appendChild(del);
+      }
+      grid.appendChild(card);
+    }
+    const add = el('button', 'card add'); add.type = 'button';
+    add.appendChild(el('div', 'plus', '＋'));
+    add.appendChild(el('div', 'cname', 'Add a friend'));
+    add.appendChild(el('div', 'ctag', 'Point to your own avatar + voice clip'));
+    add.addEventListener('click', openWizard);
+    grid.appendChild(add);
+    $('on-launch').checked = !!state.pickerOnLaunch;
+    const act = state.characters.find((c) => c.id === state.active);
+    $('continue-btn').textContent = act ? ('Continue as ' + act.name + ' →') : 'Continue';
+  }
+
+  async function refresh() {
+    try { state = await api.list(); } catch (e) {}
+    render();
+  }
+
+  function openWizard() {
+    $('grid-view').classList.add('hidden'); $('wizard').classList.add('open');
+    wizardAvatar = null; wizardVoice = null;
+    $('av-name').textContent = 'No avatar chosen yet'; $('vo-name').textContent = 'No voice clip chosen yet';
+    $('w-err').textContent = '';
+    $('w-name').value = ''; $('w-tag').value = ''; $('w-personality').value = ''; $('w-color').value = '#8b5cd6';
+    const fl = $('w-flower'); fl.textContent = ''; for (const f of FLOWERS) { const o = document.createElement('option'); o.value = f; o.textContent = f; fl.appendChild(o); }
+    const ve = $('vo-existing'); ve.textContent = ''; const none = document.createElement('option'); none.value = ''; none.textContent = '— none —'; ve.appendChild(none);
+    const seen = new Set();
+    for (const c of state.characters) { if (!c.voice || seen.has(c.voice)) continue; seen.add(c.voice); const o = document.createElement('option'); o.value = c.voice; o.textContent = c.name + ' voice (' + c.voice.replace(/\.(wav|mp3|ogg)$/i, '') + ')'; ve.appendChild(o); }
+  }
+  function closeWizard() { $('wizard').classList.remove('open'); $('grid-view').classList.remove('hidden'); }
+
+  $('av-browse').addEventListener('click', async () => {
+    const r = await api.pickAvatar();
+    if (r && r.ok) { wizardAvatar = r; $('av-name').textContent = r.name + '.vrm picked'; }
+  });
+  $('vo-browse').addEventListener('click', async () => {
+    const r = await api.pickVoice();
+    if (r && r.ok) { wizardVoice = r; $('vo-name').textContent = r.name + ' picked'; $('vo-existing').value = ''; }
+  });
+  $('w-cancel').addEventListener('click', closeWizard);
+  $('w-save').addEventListener('click', async () => {
+    const name = $('w-name').value.trim();
+    if (!name) { $('w-err').textContent = 'Please give your friend a name.'; return; }
+    if (!$('w-personality').value.trim()) { $('w-err').textContent = 'Tell us who they are — a sentence or two about their personality.'; return; }
+    $('w-save').disabled = true;
+    try {
+      const payload = {
+        name, tagline: $('w-tag').value.trim(), color: $('w-color').value, flower: $('w-flower').value,
+        personality: $('w-personality').value.trim(),
+        avatarPath: wizardAvatar ? wizardAvatar.path : null,
+        voicePath: wizardVoice ? wizardVoice.path : null,
+        voiceExisting: $('vo-existing').value || null,
+      };
+      const r = await api.saveCustom(payload);
+      if (!r || !r.ok) { $('w-err').textContent = (r && r.error) || 'Could not create your friend.'; return; }
+      await refresh(); closeWizard();
+    } finally { $('w-save').disabled = false; }
+  });
+
+  $('on-launch').addEventListener('change', async () => { try { state.pickerOnLaunch = await api.setPickerOnLaunch($('on-launch').checked); } catch (e) {} });
+  $('continue-btn').addEventListener('click', () => api.choose(state.active));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if ($('wizard').classList.contains('open')) closeWizard(); else api.close(); }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

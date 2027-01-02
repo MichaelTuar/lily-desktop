@@ -224,6 +224,17 @@ if ($phoneDoor) {
   }
 }
 
+# --- 1b. Quiet USB-tether guard (Docked mode) ---------------------------------
+# Watches for USB tethering being switched on/off while phone mode runs and
+# keeps the PC's Wi-Fi/Ethernet as the internet route (see docked-network.ps1).
+# Hidden, one instance, exits by itself shortly after phone mode stops.
+$watchScript = Join-Path $PSScriptRoot 'docked-watch.ps1'
+if ((Test-Path -LiteralPath $watchScript) -and (Get-PhoneDoorListen)) {
+  try {
+    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$watchScript`"") | Out-Null
+  } catch { }
+}
+
 # --- 2. Lily app (identical to the desktop launcher) --------------------------
 # Launch the Electron app the same way `npm start` does, but verify it really
 # started and fall back to `npm start` if not (see start-lily.ps1 for details).

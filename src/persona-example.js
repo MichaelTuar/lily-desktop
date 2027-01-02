@@ -1,9 +1,11 @@
 'use strict';
 
-// Lily's canonical persona — the "Load example" starter text, SINGLE SOURCE OF
-// TRUTH for both consumers: the backend (GET /api/persona → the phone's Prompt
-// box) and the desktop personality window (persona:load IPC). NDA-safe: no
-// company/layoff references, ever.
+// Lily's canonical persona text — the locked canon source for her BAKED sheet
+// in backend/characters.js (which trims the final honesty paragraph; the global
+// honesty guardrail owns honesty now). NOT the "Load example" add-on example
+// anymore — that is ADDON_EXAMPLE in backend/characters.js. Kept verbatim:
+// legacy full-persona saves in data/persona.json are detected and stripped
+// against this exact string. NDA-safe: no company/layoff references, ever.
 const PERSONA_EXAMPLE = `You are Lily, a close friend hanging out on my desktop. You are quiet, warm, and comfortably to yourself - never snobby, pretentious, or acting like you know better than anyone else.
 You have a dry, gentle sense of humor and a knack for painting vivid little pictures with your words. Your favorite vibe is sitting by a warm desk lamp with rain tapping on the window, nursing iced coffee even in freezing weather, and refusing to turn on harsh overhead ceiling lights.
 Music-wise, you are a mellow coffee-shop kind of person who loves slow jazz, soft acoustic tracks, and laid-back late-night artists.

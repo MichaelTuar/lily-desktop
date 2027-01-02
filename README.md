@@ -106,9 +106,13 @@ and what was *not* tested:
 - **Antivirus false positives (Norton et al.):** the launcher scripts start background
   processes and write log files — a pattern behavioral engines sometimes flag (Norton
   SONAR flagged `backend-err.log` on this machine; it is a false positive, no
-  executable involved). `setup-lily.bat` can trip the same heuristic. If your scanner
-  complains, read the detection name; only if you trust where you got this folder, add
-  a scan exclusion for it. Never disable your antivirus globally.
+  executable involved). `setup-lily.bat` can trip the same heuristic, and Norton has
+  been known to quarantine `scripts\setup-stt.ps1` (speech-to-text installer) or
+  `scripts\setup-chatterbox.ps1` as a false positive because they download Python
+  packages/models. If your scanner complains, read the detection name; only if you
+  trust where you got this folder, restore that file from Norton Quarantine / allow
+  that one file and re-run `setup-lily.bat`. Skipping speech-to-text is safe — text
+  chat and CPU voice still work. Never disable your antivirus globally.
 
 ## The privacy stance
 
@@ -134,6 +138,14 @@ provide Lily: useful for asking questions, brainstorming, or getting help with d
 - **Lighting presets** in the right-click / tray menu — Dim, Cozy, Normal, Bright, Very
   Bright — remembered across restarts (the desktop twin of the phone's Lighting slider)
 - Headpats: tap their head and they giggle.
+
+**Cast / contacts — each friend is a contact**
+- A **"Who are you talking to?"** picker greets you before the avatar loads (turn it off with *Cast picker on launch* in the right-click menu)
+- Right-click the avatar -> **Avatar (switch character)** (or tray -> *Switch character...*) is a full switch: VRM model, baked personality sheet, default voice, chat thread, memory, diary, persona add-on, spontaneous musings, focus log and roleplay/free-actions toggle all follow the chosen friend
+- The round **<** button left of the name in the chat header reopens the picker any time
+- **+ Add a friend** in the picker: your own VRM, a voice clip and a personality paragraph - stored in `data\custom-characters\<id>\` and served to the phone too
+- The cast: **Lily** (the heart), **Noah** (the quiet builder), **Violet** (the dramatic star), **Iris** (the sweet card shark), **Ren** (the zen one), **Oren** (the chaotic sunshine) and **The Assistant** (the meticulous host, with his own little robot VRM)
+- Each friend's files live in `data\characters\<id>\` (old single-character files move into `lily` on first run); **Erase Lily's Memories** asks *who* - a friend's name or `ALL`
 
 **Voice**
 - Two offline TTS engines: GPU-accelerated **Chatterbox Turbo** (preferred by the Android app when
@@ -189,13 +201,14 @@ provide Lily: useful for asking questions, brainstorming, or getting help with d
 - **Honesty rule + always-on guardrail:** the persona starter text and both Modelfiles now say to be honest when unsure, and to question strange or impossible claims (an animal living on the moon, a made-up phone feature) — say you're confused or don't think that's real and ask the user to explain — instead of playing along or inventing facts. The backend also attaches a short **honesty guardrail** to the system field for **every model and persona**, so it still applies on a custom or empty persona (prompt-level steer, not a mathematical guarantee — small local GGUFs can still slip). Existing installs can paste the new rule into their persona and rebuild with `ollama create lily-g4b -f Modelfile.lily-g4b`.
 
 **Starter pack included:** the repo ships owner-made starter assets so a fresh clone is not empty-handed — avatars **`Lily.vrm`** (the primary desktop + phone model), **`Noah.vrm`**, and the two pet models **`MochiPet.vrm`** + **`LumiPet.vrm`** in `assets\avatars\`, plus two VoiceBox-made voices in `voices\`: **`lily cozy gentle and encouraging.wav`** (the phone's default voice) and **`Noah.wav`**.
-Other avatars and voice clips are personal and stay gitignored. On first run you can drop in your own too (see Install — do these in order).
+Other avatars and voice clips are personal and stay gitignored - that includes the rest of the cast's VRMs (Violet, Iris, Ren, Oren and The Assistant's robot body `Assistant.vrm`) and their reference voices. Drop any `.vrm` into `assets\avatars\` (or add your own friend from the picker) and the roster picks it up; see Install - do these in order.
 
 ## Make her yours
 
 One constraint many companion apps share is that the things that make a companion feel like *yours* — her face, her voice, her style, her mind — sit behind a paywall. Lily was built the other way around: you should be allowed to customize her however you want, because she's your companion.
 
 - **Any face you want.** Drop any `.vrm` into `assets\avatars\` or pick one from the right-click menu — starter avatars included, add your own freely. Poses, orbit, head turns and lighting presets are all yours to play with.
+- **A whole cast, not just one face.** Every friend is a contact with their own VRM, reference voice, chat thread, memory, diary and persona - switch with one click, or add your own friend (*+ Add a friend* in the picker) with any VRM, voice clip and personality you write.
 - **Any voice you want.** Drop a 5–15 second voice clip into `voices\` and Lily speaks with it — cloned locally with **Chatterbox Turbo** on the GPU or **PocketTTS** on the CPU. No "premium voice slots."
 - **Backgrounds that move — a Lily Pocket (Android) exclusive.** In the phone app, use any photo *or GIF* as her backdrop: GIFs animate natively through CSS, so she sits in a living background instead of a flat static image. It's built into the app itself — no paid background packs. (The desktop build keeps her gradient and lighting presets.)
 - **Any mind you want.** Pick any Ollama model, write your own persona Modelfile, edit the shared prompt — she's shaped by you, not by a product team's defaults.
@@ -270,12 +283,12 @@ encryption layer that also works on cellular data, add WireGuard:
 **Or install the desktop part manually:**
 
 ```powershell
-# 1. Pull the base GGUF — personally I used hf.co/mradermacher/Huihui-gemma-4-E2B-it-abliterated-i1-GGUF:IQ4_XS because my GPU is old (GTX 1660 Super) and it works very well. Open CMD and run:
+# 1. Build Lily's default persona model. Ollama downloads the Qwen3.5-4B base GGUF (~2.7 GB, Apache-2.0)
+#    and bakes Lily's personality (system prompt + example dialogue) into it in one step:
+ollama create lily-qwen35 -f Modelfile.lily-qwen35
 
-ollama pull hf.co/mradermacher/Huihui-gemma-4-E2B-it-abliterated-i1-GGUF:IQ4_XS
-
-# Then build Lily's persona model from the included Modelfile (system prompt + example dialogue on that base):
-ollama create lily-g4b -f Modelfile.lily-g4b
+# (The older lighter personality is still included as an alternative:
+#  ollama create lily-g4b -f Modelfile.lily-g4b )
 
 # 2. Install dependencies for the desktop build
 npm install
@@ -290,7 +303,7 @@ files use: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-
 **Launchers in the folder:** the project root keeps only the `.bat` files you double-click —
 **`setup-lily.bat`**, **`Start Lily.bat`** (desktop only), **`Start Lily Phone.bat`** (desktop +
 phone mode), **`Stop Lily.bat`** (shut everything down safely), **`Erase Lily's Memories.bat`**
-(clean slate), and **`wireguard-setup.bat`**. Each `.bat` is a thin wrapper around its PowerShell
+(per-friend clean slate - asks *who*: a friend's name or `ALL`), and **`wireguard-setup.bat`**. Each `.bat` is a thin wrapper around its PowerShell
 script, and every `.ps1` lives in `scripts\` (no duplicate PowerShell files sit in the root).
 (Local `.lnk` shortcuts are not part of the download — use the `.bat` files.)
 
@@ -351,6 +364,10 @@ home-Wi-Fi IP, the pairing token from `tunnel/pairing-token.txt`, and the certif
 file. Tap **Connect** — the app pins that certificate and stores everything only on the
 phone. Full walkthrough: `INSTALL.md`.
 
+**Cast on the phone:** the phone follows whichever friend is active on the PC - and the **<** button left of the friend's name in the phone header opens the same *"Who are you talking to?"* picker (roster from the PC, including custom friends). Picking a friend on the phone switches their saved chat thread, default voice and avatar download; the last roster is cached on the phone so the list still shows while reconnecting.
+
+**Game Night on the phone (fully offline in the app):** a little controller icon in the phone header opens **Game Night** - all ten games, their Opus voice clips and the Bouquet backgrounds now ship **inside the Android APK** as a 40 MB local pack (the Lily's Game Night game files are not shipped in this repo). No PC, no tether, no Wi-Fi, internet or token are needed to play: it opens immediately and works in airplane mode. The phone layout is portrait-locked and touch-first - Bouquet uses the 2D table view, Petal Drop has a compact board layout, Petal Fleet has an on-screen steering joystick plus gas/brake/items buttons, and Mini Golf has a compact HUD with drag-to-putt / tap controls. On the desktop, the same games open from **Games - Lily's Game Night** in the avatar right-click / tray menu, each in its own locked-down offline window that may only read files inside your Desktop folder.
+
 **Docked mode (USB cable) — no Wi-Fi or data needed:**
 
 > **Why Docked mode?** While developing the app, the developer realized one honest worry: *"What if we've been using the Android build the whole time over the desktop and we don't have Wi-Fi at all? Or what if my internet goes out in my neighborhood? What if I bring my laptop with me on a trip and the place I'm staying, the Wi-Fi is HORRIBLE or I got no service? Or what if my phone data is capped — I've used it all? Or what if I got my phone in airplane mode... or what if I don't want to figure out the tech-nerdy stuff of dealing with my ISP's modem, calling them up asking for help on how to port forward, or searching their website just to get even more confused and all hope abandoned?"*
@@ -399,6 +416,8 @@ and marks **only that USB adapter** Private so the existing Private-profile fire
 applies. Already paired before Docked mode existed? Re-run `generate-tls-cert.ps1 -Force`,
 pick the new `lily-cert.pem` in Lily Pocket (menu → Connection → Pairing…) and restart
 phone mode.
+
+**Keeping the PC's internet safe:** Windows sometimes gives a USB-tethered phone a lower interface metric than Wi-Fi, which can send all of the PC's internet + DNS through the phone and leave the PC offline after tethering is switched off. `scripts\docked-network.ps1` now pins the USB-tether adapter to metric 9000 so Wi-Fi/Ethernet always stays the PC's internet route (the direct cable link still reaches Lily on 3443), and cleans up any leftover tether route/DNS when tethering goes off. `Start Lily Phone.bat` runs it and a quiet `scripts\docked-watch.ps1` watches for tethering being toggled while phone mode is open. If a PC ever gets stuck after tethering, double-click **`Fix PC Network.bat`** in the project folder.
 
 **Green light everywhere (optional WireGuard tunnel):** install WireGuard for Windows
 (<https://www.wireguard.com/install/>) and the official app on your phone, then
@@ -488,7 +507,7 @@ AI-assisted and disclosed openly (see above).
 
 **Support Lily (optional):** Lily stays free for personal, educational and research use.
 If she's useful to you and you'd like to help with development costs and hardware testing,
-you can [buy me a coffee](https://buymeacoffee.com/michael.t) — completely optional,
+the optional support link is being updated (tip-jar handle rename) — completely optional,
 never required. 💙
 
 ---

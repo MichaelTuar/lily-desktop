@@ -1,33 +1,41 @@
 // Local GGUF chat backend using Ollama's HTTP API (localhost only).
 // No network beyond 127.0.0.1.
-const SYSTEM_PROMPT = 'You are Lily, a warm and curious companion. Keep replies short and conversational unless asked to go deeper. You are running entirely on the user\'s PC, offline.';
+//
+// System prompt = backend/characters.js (guardrail + baked character sheet +
+// the person's add-ons + roleplay rule) - the SAME layered builder the backend
+// uses, so the direct bridge path can never drift from /api/chat.
 
 // Durable memory facts (data/memory.json) - shared module with the backend
 // so both chat paths inject memories identically.
 const { memoryBlock } = require('../backend/memory');
+const { CHARACTERS, buildSystemPrompt, normalizeAddon, normalizeCharacter } = require('../backend/characters');
+const store = require('../backend/character-store');
+const { stripThinkingLeak } = require('../backend/thinking');
 
-// Persona (data/persona.json): the user-defined personality — the SAME file the
-// backend serves the phone from, so every path of Lily is the same person.
-// Empty prompt = the built-in SYSTEM_PROMPT governs, exactly as before.
-// F2: its content is never logged anywhere.
+// Persona (data/persona.json): ONLY the person's add-on layer + sampling
+// prefs (+ optional "character" key for which baked friend is active).
+// Empty prompt = the full baked character answers. F2: never logged.
 const fs = require('node:fs');
-const path = require('node:path');
-const PERSONA_FILE = path.join(__dirname, '..', 'data', 'persona.json');
-function loadPersona() {
+// Per-character add-on + sampling prefs: data/characters/<id>/persona.json
+// (a legacy data/persona.json is migrated to Lily by character-store).
+function loadPersona(character) {
+  const charKey = normalizeCharacter(character);
   try {
-    const p = JSON.parse(fs.readFileSync(PERSONA_FILE, 'utf8'));
+    const p = JSON.parse(fs.readFileSync(store.charFile(charKey, 'persona'), 'utf8').replace(/^\uFEFF/, ''));
     return {
       prompt: (p && typeof p.prompt === 'string' && p.prompt.trim()) ? p.prompt.trim().slice(0, 8000) : '',
       temperature: (p && Number.isFinite(p.temperature)) ? Math.max(0, Math.min(2, p.temperature)) : null,
       numCtx: (p && [2048, 4096, 8192].includes(p.numCtx)) ? p.numCtx : null,
+      character: charKey,
     };
-  } catch (e) { return { prompt: '', temperature: null, numCtx: null }; }
+  } catch (e) { return { prompt: '', temperature: null, numCtx: null, character: charKey }; }
 }
 
 const OLLAMA_URL = 'http://127.0.0.1:11434';
-// F6 alignment (was gemma4:e4b — the 6.6 GB trap the backend review defused):
+// F6 alignment (was gemma4:e4b - the 6.6 GB trap the backend review defused):
 // this direct path must not default to the VRAM-thrashing model either.
-const DEFAULT_MODEL = 'lily-g4b:latest';
+// Same default as backend/server.js: lily-qwen35 (Qwen3.5-4B abliterated Q4_K_M).
+const DEFAULT_MODEL = 'lily-qwen35:latest';
 
 async function listModels() {
   const res = await fetch(OLLAMA_URL + '/api/tags');
@@ -83,7 +91,9 @@ async function resolveVisionModel(requested) {
 }
 
 // messages: [{role:'user'|'assistant', text}]
-function buildPrompt(messages) {
+function buildPrompt(messages, options) {
+  const opts = options || {};
+  const charKey = normalizeCharacter(opts.character || store.readActiveCharacter());
   // Memory injection for the in-app bridge path, relevance-scored against the
   // latest user message ('' when nothing matches - or no facts exist yet).
   let lastUser = '';
@@ -91,11 +101,13 @@ function buildPrompt(messages) {
   for (let i = list.length - 1; i >= 0; i--) {
     if (list[i] && list[i].role === 'user') { lastUser = String(list[i].text || ''); break; }
   }
-  const mem = memoryBlock(lastUser);
-  const conv = messages.map((m) => (m.role === 'user' ? 'User: ' : 'Lily: ') + m.text).join('\n');
-  // Persona: a written personality replaces the built-in SYSTEM_PROMPT; an empty
-  // prompt leaves today's behavior untouched.
-  const sys = loadPersona().prompt || SYSTEM_PROMPT;
+  const mem = memoryBlock(lastUser, charKey);
+  const persona = loadPersona(charKey);
+  const addon = normalizeAddon(persona.prompt);
+  const char = CHARACTERS[charKey] || CHARACTERS.lily;
+  const conv = messages.map((m) => (m.role === 'user' ? 'User: ' : char.name + ': ') + m.text).join('\n');
+  // Layered: honesty guardrail -> baked sheet -> add-ons -> roleplay rule.
+  const sys = buildSystemPrompt(addon, charKey, { freeActions: !!opts.freeActions });
   return sys + (mem ? '\n\n' + mem : '') + '\n\n' + conv;
 }
 
@@ -111,14 +123,18 @@ async function generateReplyInfo(messages, modelName, options = {}) {
     }
     model = visionModel;
   }
-  const body = { model, prompt: buildPrompt(messages), stream: false };
+  const charKey = normalizeCharacter(options.character || store.readActiveCharacter());
+  const body = { model, prompt: buildPrompt(messages, { character: charKey, freeActions: !!options.freeActions }), stream: false };
   if (images.length) body.images = images;
   // Persona options: the same Imagination / Memory-span the phone's Prompt box sets.
-  const persona = loadPersona();
+  const persona = loadPersona(charKey);
   const opts = {};
   if (persona.temperature !== null) opts.temperature = persona.temperature;
   if (persona.numCtx !== null) opts.num_ctx = persona.numCtx;
   if (Object.keys(opts).length > 0) body.options = opts;
+  // Same rule as backend/server.js: reply directly on thinking models (Qwen3.5
+  // opens a hidden thinking block by default); other models never see `think`.
+  if ((await modelCapabilities(model)).includes('thinking')) body.think = false;
   const res = await fetch(OLLAMA_URL + '/api/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -126,7 +142,8 @@ async function generateReplyInfo(messages, modelName, options = {}) {
   });
   if (!res.ok) throw new Error('ollama generate failed: ' + res.status);
   const data = await res.json();
-  return { reply: (data.response || '').trim(), modelUsed: model };
+  // Safety net for any reasoning a model prints into the visible text despite think:false
+  return { reply: stripThinkingLeak(data.response || '').trim(), modelUsed: model };
 }
 
 async function generateReply(messages, modelName, options = {}) {
@@ -134,4 +151,4 @@ async function generateReply(messages, modelName, options = {}) {
   return info.reply;
 }
 
-module.exports = { listModels, generateReply, generateReplyInfo, resolveVisionModel, SYSTEM_PROMPT, DEFAULT_MODEL };
+module.exports = { listModels, generateReply, generateReplyInfo, resolveVisionModel, buildPrompt, loadPersona, DEFAULT_MODEL };

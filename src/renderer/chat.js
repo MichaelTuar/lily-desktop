@@ -19,12 +19,15 @@ const VOICE_STORAGE_KEY = 'lily.voice.id';
 const SPEAK_STORAGE_KEY = 'lily.tts.enabled';
 const TTS_ENGINE_STORAGE_KEY = 'lily.tts.engine';
 const TIMESTAMPS_STORAGE_KEY = 'lily.chat.timestamps';
+const ROLEPLAY_ACTIONS_STORAGE_KEY = 'lily.chat.freeActions';
 const MIC_MODE_STORAGE_KEY = 'lily.mic.mode';
 const MIC_KEY_STORAGE_KEY = 'lily.mic.pttKey';
 const MIC_SEND_NOW_STORAGE_KEY = 'lily.mic.sendNow';
 const MIC_MODES = ['button', 'open', 'ptt'];
 const DEFAULT_PTT_KEY = { code: 'KeyV', key: 'v', label: 'V' };
-const PREVIEW_TEXT = "Hi! I'm Lily. This is what I sound like.";
+let currentCharacter = { id: 'lily', name: 'Lily', color: '#e58aa8', voice: '', tagline: '' };
+const charKey = (base) => base + '.' + (currentCharacter.id || 'lily');
+const previewText = () => "Hi! I'm " + (currentCharacter.name || 'Lily') + '. This is what I sound like.';
 const DEFAULT_ATTACH_REQUEST = 'Please take a look at the attached file and share your thoughts.';
 const MAX_ATTACHMENTS = 6; // files per message
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024; // per file
@@ -42,6 +45,8 @@ const chatModelEl = document.getElementById('chat-model');
 const chatSettingsToggleEl = document.getElementById('chat-settings-toggle');
 const chatSettingsEl = document.getElementById('chat-settings');
 const micSendNowEl = document.getElementById('mic-send-now');
+const roleplayActionsEl = document.getElementById('roleplay-actions-toggle');
+const castPickerLaunchEl = document.getElementById('cast-picker-launch-toggle');
 const micKeySetEl = document.getElementById('mic-key-set');
 const micStatusLineEl = document.getElementById('mic-status-line');
 const ttsEngineSelectEl = document.getElementById('tts-engine-select');
@@ -76,7 +81,7 @@ let attachmentSeq = 0;
 
 let voices = [];
 let voicesSignature = '';
-let selectedVoiceId = storageGet(VOICE_STORAGE_KEY) || '';
+let selectedVoiceId = '';  // set per character by applyCharacter()
 let ttsEnabled = storageGet(SPEAK_STORAGE_KEY) !== '0';
 let ttsEngine = storageGet(TTS_ENGINE_STORAGE_KEY) || 'pockettts';
 let ttsEngines = []; // engine list from the backend: [{id, name, installed}]
@@ -104,6 +109,8 @@ const SPEECH_CHUNK_CHARS = 180; // speak in small chunks so Lily starts quickly
 // ---------------------------------------------------------------------------
 let micMode = MIC_MODES.includes(storageGet(MIC_MODE_STORAGE_KEY)) ? storageGet(MIC_MODE_STORAGE_KEY) : 'button';
 let sendRightAway = storageGet(MIC_SEND_NOW_STORAGE_KEY) === '1';
+// Opt-in: Lily may add small *actions* on her own (default OFF = only when the user starts them).
+const roleplayActionsOn = () => storageGet(charKey(ROLEPLAY_ACTIONS_STORAGE_KEY)) === '1';
 let pttKey = readPttKey();
 
 // Capture graph (one mic stream -> ScriptProcessor that collects PCM).
@@ -192,8 +199,28 @@ function formatMessageTime(ts) {
   return mon + ' ' + d.getDate() + ', ' + hh + ':' + mm;
 }
 
-// Fill a bubble body with plain text + any [doodle:id] tokens drawn as inline
-// SVG (allowlisted ids only — never model- or user-authored markup).
+// *short action* beats (roleplay, e.g. *scoots over and hands you a cup of
+// coffee*) render italic. Plain text nodes only - never HTML from the model
+// or the user, so this is as safe as textContent.
+function appendTextWithActions(bodyEl, text) {
+  const src = String(text == null ? '' : text);
+  const re = /\*([^*\n]{1,240})\*/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    if (m.index > last) bodyEl.appendChild(document.createTextNode(src.slice(last, m.index)));
+    const em = document.createElement('em');
+    em.className = 'msg-action';
+    em.textContent = m[1];
+    bodyEl.appendChild(em);
+    last = m.index + m[0].length;
+  }
+  if (last < src.length) bodyEl.appendChild(document.createTextNode(src.slice(last)));
+}
+
+// Fill a bubble body with plain text + *action* italics + any [doodle:id]
+// tokens drawn as inline SVG (allowlisted ids only - never model- or
+// user-authored markup).
 function fillMessageContent(bodyEl, text, role) {
   const parts = splitDoodleTokens(text);
   for (const part of parts) {
@@ -204,7 +231,7 @@ function fillMessageContent(bodyEl, text, role) {
       if (svg) wrap.appendChild(svg);
       bodyEl.appendChild(wrap);
     } else {
-      bodyEl.appendChild(document.createTextNode(part.text));
+      appendTextWithActions(bodyEl, part.text);
     }
   }
   return bodyEl;
@@ -361,7 +388,7 @@ function historyContextBlock() {
     if (!m || !m.text) continue;
     const t = String(m.text).trim().replace(/\s+/g, ' ').slice(0, 300);
     if (!t || t === '...') continue;
-    lines.push(m.role === 'assistant' ? 'You (Lily) said: ' + t : 'The user said: ' + t);
+    lines.push(m.role === 'assistant' ? 'You (' + (currentCharacter.name || 'Lily') + ') said: ' + t : 'The user said: ' + t);
   }
   if (!lines.length) return '';
   return (
@@ -406,7 +433,7 @@ function maybeJournal() {
   fetch(JOURNAL_API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: transcript, model: model || undefined }),
+    body: JSON.stringify({ messages: transcript, model: model || undefined, character: currentCharacter.id }),
   })
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => { if (d && d.ok && d.added) log('memory: journalled ' + d.added + ' new fact(s)'); })
@@ -637,6 +664,8 @@ function populateModelSelect(paths) {
     return;
   }
   if (wanted && list.includes(wanted)) chatModelEl.value = wanted;
+  else if (list.includes('lily-qwen35:latest')) chatModelEl.value = 'lily-qwen35:latest';
+  else if (list.includes('lily-g4b:latest')) chatModelEl.value = 'lily-g4b:latest';
   else if (list.includes('gemma4:e4b')) chatModelEl.value = 'gemma4:e4b';
 }
 
@@ -699,7 +728,7 @@ function populateVoices(preferredId) {
   if (wanted && voices.some((v) => v.id === wanted)) voiceSelectEl.value = wanted;
   else voiceSelectEl.value = voices[0].id;
   selectedVoiceId = voiceSelectEl.value;
-  storageSet(VOICE_STORAGE_KEY, selectedVoiceId);
+  storageSet(charKey(VOICE_STORAGE_KEY), selectedVoiceId);
   updateVoiceButtons();
   pushVoiceState();
 }
@@ -713,7 +742,13 @@ async function loadVoices(preferredId) {
     data = null;
   }
   if (!data) {
-    // Proxy offline: keep the existing list if we already had one.
+    // Proxy offline: ask the main process for the voices folder, or keep the existing list.
+    if (!voices.length && bridge && bridge.getVoices) {
+      try {
+        const r = await bridge.getVoices();
+        if (r && Array.isArray(r.voices) && r.voices.length) { voices = r.voices; populateVoices(preferredId); return; }
+      } catch (e) {}
+    }
     if (!voices.length) populateVoices(preferredId);
     return;
   }
@@ -733,6 +768,25 @@ async function loadVoices(preferredId) {
 // ---------------------------------------------------------------------------
 const HEALTH_API_URL = 'http://localhost:3001/api/health';
 const WARM_API_URL = 'http://localhost:3001/api/tts/warm';
+const LLM_WARM_API_URL = 'http://localhost:3001/api/chat/warm';
+let brainWarmTimer = null;
+function scheduleBrainWarm() {
+  cancelBrainWarm();
+  brainWarmTimer = setTimeout(() => {
+    brainWarmTimer = null;
+    try {
+      const model = chatModelEl ? chatModelEl.value : '';
+      fetch(LLM_WARM_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: model || undefined, character: currentCharacter.id, freeActions: roleplayActionsOn() ? true : undefined }),
+      }).catch(() => {});
+    } catch (e) {}
+  }, 1200);
+}
+function cancelBrainWarm() {
+  if (brainWarmTimer) { clearTimeout(brainWarmTimer); brainWarmTimer = null; }
+}
 
 // Ask the backend to preload an engine's model in the background (fire and
 // forget - a failure here is non-fatal; speech just takes longer the first
@@ -880,6 +934,7 @@ function stopActiveSources() {
 }
 
 function stopSpeaking() {
+  cancelBrainWarm();
   if (chatSpeakTimer) { clearTimeout(chatSpeakTimer); chatSpeakTimer = null; }
   if (cancelCurrentPlayback) {
     const cancel = cancelCurrentPlayback;
@@ -922,7 +977,10 @@ function speechFailed(err, text, preview) {
 // Split a reply into sentence-sized pieces so Lily can start talking after the
 // first piece is synthesized while the next one is generated in the background.
 function splitForSpeech(text) {
-  let clean = String(text || '').replace(/\s+/g, ' ').trim();
+  // Roleplay beats are read aloud too, just without the asterisks:
+  // *scoots over and hands you a cup of coffee* -> "scoots over and hands you
+  // a cup of coffee". Any stray asterisks are dropped so TTS never says "star".
+  let clean = String(text || '').replace(/\*([^*\n]{1,240})\*/g, ' $1 ').replace(/\*/g, ' ').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
   if (clean.length > MAX_SPEECH_CHARS) {
     const cut = clean.slice(0, MAX_SPEECH_CHARS);
@@ -1041,12 +1099,7 @@ async function speakText(text, { preview = false } = {}) {
   // looks like a failure. Cleared when the first chunk starts playing.
   let voiceStatusShown = false;
   if (engineId !== 'pockettts') {
-    const eng = ttsEngines.find((e) => e.id === engineId);
-    showStatus(
-      "Generating Lily's voice with " + ((eng && eng.name) || engineId) +
-      ' - the first reply can take up to a minute on this PC.',
-      { info: true, clearAfter: 0 }
-    );
+    showStatus('Generating voice…', { info: true, clearAfter: 0 });
     voiceStatusShown = true;
   }
 
@@ -1060,6 +1113,7 @@ async function speakText(text, { preview = false } = {}) {
     cancelCurrentPlayback = null;
     playbackActive = false;
     setAvatarSpeaking(false);
+    if (!preview && /^chatterbox/i.test(engineId)) scheduleBrainWarm();
   };
   cancelCurrentPlayback = () => {
     if (endTimer) { clearTimeout(endTimer); endTimer = null; }
@@ -1181,10 +1235,10 @@ async function addVoice() {
     await loadVoices(result.id);
     if (voiceSelectEl) voiceSelectEl.value = result.id;
     selectedVoiceId = result.id;
-    storageSet(VOICE_STORAGE_KEY, selectedVoiceId);
+    storageSet(charKey(VOICE_STORAGE_KEY), selectedVoiceId);
     updateVoiceButtons();
     // Let the user hear the new voice right away.
-    speakText(PREVIEW_TEXT, { preview: true });
+    speakText(previewText(), { preview: true });
   } catch (e) {
     showStatus('Could not add voice: ' + (e && e.message ? e.message : 'unknown error'));
   }
@@ -1486,6 +1540,10 @@ async function sendChatMessage(text, options = {}) {
         message: prompt,
         userMessage: message || DEFAULT_ATTACH_REQUEST,
         model: model || undefined,
+        character: currentCharacter.id,
+        engine: (typeof effectiveEngineId === 'function' ? (ttsEnabled ? effectiveEngineId() : 'off') : undefined),
+        // Opt-in setting: allow Lily to add small *actions* on her own (default: user-initiated only).
+        freeActions: roleplayActionsOn() ? true : undefined,
         images: images.length ? images : undefined,
         // Doodle stickers in her replies are opt-in ("Lily can send doodles?"
         // in the Doodles tab, default off). The backend only teaches/allows
@@ -1512,6 +1570,8 @@ async function sendChatMessage(text, options = {}) {
       const result = await bridge.sendMessage({
         messages: [{ role: 'user', text: prompt }],
         model: model || undefined,
+        character: currentCharacter.id,
+        freeActions: roleplayActionsOn() ? true : undefined,
         images: images.length ? images : undefined,
       });
       if (result && result.ok) {
@@ -1582,6 +1642,23 @@ function keyMatchesEvent(binding, e) {
   return String(binding.key || '').toLowerCase() === String(e.key || '').toLowerCase();
 }
 
+// True when a key press belongs to a text field the person is typing in (the message box, a note
+// box, any text input / textarea / contenteditable). The push-to-talk hotkey must never swallow
+// those keys: with the PTT key set to F, typing "for" in the message box has to type an F, not
+// start recording and drop the letter. PTT still works everywhere else in the chat window, and
+// holding the mic button always works (even while the message box has the caret).
+function isTypingTarget(t) {
+  if (!t || t.nodeType !== 1) return false;
+  if (t.isContentEditable) return true;
+  const tag = t.tagName;
+  if (tag === 'TEXTAREA') return true;
+  if (tag === 'INPUT') {
+    const type = String(t.type || 'text').toLowerCase();
+    return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden'].includes(type);
+  }
+  return false;
+}
+
 function micModeLabel(mode) {
   if (mode === 'open') return 'Open mic';
   if (mode === 'ptt') return 'Push to talk';
@@ -1596,7 +1673,7 @@ function renderMicStatusLine() {
     else if (openMicRunning) lines.push('Listening now - just speak.');
     else lines.push('Starts listening when this chat window is visible.');
   } else if (micMode === 'ptt') {
-    lines.push('Hold ' + (pttKey.label || 'the key') + ' (or hold the mic button) while you speak, release to stop.');
+    lines.push('Hold ' + (pttKey.label || 'the key') + ' (or hold the mic button) while you speak, release to stop. While you are typing in the message box, ' + (pttKey.label || 'the key') + ' just types - hold the mic button to talk instead.');
   } else {
     lines.push(manualListening ? 'Listening now - click the mic button again to stop.' : 'Click the mic button to start, click again to stop.');
   }
@@ -2187,6 +2264,9 @@ function onGlobalKeyDown(e) {
   }
   if (micMode !== 'ptt') return;
   if (!keyMatchesEvent(pttKey, e)) return;
+  // Typing wins: while a text field has the caret the key is a normal character (F types "f"),
+  // never a recording trigger. Hold the mic button to talk from inside the message box.
+  if (isTypingTarget(e.target)) return;
   e.preventDefault();
   e.stopPropagation();
   if (e.repeat) return;
@@ -2205,6 +2285,9 @@ function onGlobalKeyUp(e) {
   }
   if (micMode !== 'ptt') return;
   if (!keyMatchesEvent(pttKey, e)) return;
+  // Only a key-started recording is stopped here (and it is stopped wherever the caret ended up,
+  // so releasing the key always ends the recording). A plain keyup while typing is left alone.
+  if (!(pttRequested || pttHeld) || pttSource === 'button') return;
   e.preventDefault();
   e.stopPropagation();
   endPtt('key');
@@ -2236,6 +2319,18 @@ function initMicUi() {
         sendRightAway
           ? 'Speech will be sent to Lily right away.'
           : 'Speech will wait in the text box for you to review before sending.',
+        { info: true, clearAfter: 2500 },
+      );
+    });
+  }
+  if (roleplayActionsEl) {
+    roleplayActionsEl.checked = roleplayActionsOn();
+    roleplayActionsEl.addEventListener('change', () => {
+      storageSet(charKey(ROLEPLAY_ACTIONS_STORAGE_KEY), roleplayActionsEl.checked ? '1' : '0');
+      showStatus(
+        roleplayActionsEl.checked
+          ? 'Lily can now add small *actions* on her own.'
+          : 'Lily will only use *actions* when you start them.',
         { info: true, clearAfter: 2500 },
       );
     });
@@ -2302,6 +2397,27 @@ function initMicUi() {
   }
 }
 
+function applyCharacter(info, opts) {
+  if (!info || !info.id) return;
+  currentCharacter = Object.assign({ id: 'lily', name: 'Lily', color: '#e58aa8', voice: '', tagline: '' }, info);
+  const titleEl = document.getElementById('chat-title');
+  if (titleEl) { titleEl.textContent = currentCharacter.name; titleEl.title = currentCharacter.tagline || ''; try { titleEl.style.color = currentCharacter.color || ''; } catch (e) {} }
+  try { document.title = currentCharacter.name + ' — Chat'; } catch (e) {}
+  const rp = document.getElementById('roleplay-actions-toggle');
+  if (rp) rp.checked = roleplayActionsOn();
+  const stored = storageGet(charKey(VOICE_STORAGE_KEY)) || '';
+  selectedVoiceId = stored || currentCharacter.voice || '';
+  if (voiceSelectEl && voices.some((v) => v.id === selectedVoiceId)) voiceSelectEl.value = selectedVoiceId;
+  if (opts && opts.reload) {
+    try { if (typeof stopSpeaking === 'function') stopSpeaking(); } catch (e) {}
+    if (chatMessagesEl) chatMessagesEl.textContent = '';
+    restoredTail = []; sessionTranscript.length = 0; userMsgCount = 0;
+    loadHistory();
+    loadVoices(selectedVoiceId);
+  }
+  if (bridge && bridge.setVoiceState) bridge.setVoiceState({ voice: selectedVoiceId || '', muted: !ttsEnabled, engine: ttsEngine });
+}
+
 function init() {
   if (chatSendEl && chatInputEl) {
     chatSendEl.addEventListener('click', () => {
@@ -2352,12 +2468,12 @@ function init() {
   if (voiceSelectEl) {
     voiceSelectEl.addEventListener('change', () => {
       selectedVoiceId = voiceSelectEl.value || '';
-      storageSet(VOICE_STORAGE_KEY, selectedVoiceId || null);
+      storageSet(charKey(VOICE_STORAGE_KEY), selectedVoiceId || null);
       updateVoiceButtons();
       pushVoiceState();
     });
   }
-  if (voicePreviewEl) voicePreviewEl.addEventListener('click', () => speakText(PREVIEW_TEXT, { preview: true }));
+  if (voicePreviewEl) voicePreviewEl.addEventListener('click', () => speakText(previewText(), { preview: true }));
   if (ttsEngineSelectEl) {
     ttsEngineSelectEl.addEventListener('change', () => setTtsEngine(ttsEngineSelectEl.value));
   }
@@ -2413,6 +2529,23 @@ function init() {
   loadHistory();
   loadVoices();
   loadTtsEngines();
+  const castBackEl = document.getElementById('chat-cast-back');
+  if (castBackEl) {
+    if (!bridge || !bridge.openCastPicker) castBackEl.style.display = 'none';
+    else castBackEl.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); bridge.openCastPicker(); });
+  }
+  if (bridge && bridge.getCharacter) {
+    bridge.getCharacter().then((info) => applyCharacter(info, { reload: false })).catch(() => {});
+  }
+  if (castPickerLaunchEl && bridge && bridge.getPickerOnLaunch) {
+    bridge.getPickerOnLaunch().then((on) => { castPickerLaunchEl.checked = !!on; }).catch(() => {});
+    castPickerLaunchEl.addEventListener('change', () => {
+      if (bridge.setPickerOnLaunch) bridge.setPickerOnLaunch(castPickerLaunchEl.checked).catch(() => {});
+    });
+  }
+  if (bridge && bridge.onCharacterChanged) {
+    bridge.onCharacterChanged((info) => { try { applyCharacter(info, { reload: true }); } catch (e) {} });
+  }
   // Pick up clips dropped straight into the voices folder while Lily is running.
   setInterval(() => {
     if (document.activeElement === voiceSelectEl) return;

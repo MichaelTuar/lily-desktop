@@ -36,10 +36,14 @@ Do these once, in order. PowerShell = the blue terminal app on Windows.
 > firewall rule). Re-running it is safe — finished steps are kept or skipped.
 >
 > **Antivirus note:** Norton (and similar tools) sometimes flag `scripts\setup-chatterbox.ps1`
-> or `scripts\setup-stt.ps1`, because they download and install Python packages (PyTorch etc.).
-> They are plain, readable scripts that only run `pip` against python.org / pytorch.org / PyPI.
-> If one gets quarantined: restore it or allow that one file (or the project folder) — only if
-> you trust where the folder came from. Do not disable your antivirus.
+> or `scripts\setup-stt.ps1`, because they download and install Python packages / model
+> files (PyTorch, Whisper). They are plain, readable scripts that only run `pip` against
+> python.org / pytorch.org / PyPI and download the public Whisper model from Hugging Face.
+> If Norton quarantines one: open Norton → Security → Quarantine, restore that file (or
+> allow that one file / the project folder) — only if you trust where the folder came from —
+> then run `setup-lily.bat` again. Skipping `setup-stt.ps1` is safe: Lily still chats and
+> speaks with the CPU voice; only speech-to-text is unavailable until you restore it.
+> Do not disable your antivirus.
 > You do **not** need to run it as Administrator; Windows only asks (UAC) for that one
 > firewall rule. Antivirus note: some scanners (e.g. Norton) flag scripts that start
 > background programs or write logs — only if you trust where you got this folder, add
@@ -81,14 +85,17 @@ speaks with PocketTTS (CPU) instead.
 
 **6. Build her personality (the "brain"):**
 ```powershell
-ollama create lily-g4b -f Modelfile.lily-g4b
+ollama create lily-qwen35 -f Modelfile.lily-qwen35
 ```
-This takes a minute the first time (it downloads the base model), then it's instant.
-You now have a local AI with Lily's personality baked in. Nothing leaves your PC.
+This takes a few minutes the first time — Ollama downloads the Qwen3.5-4B base GGUF
+(~2.7 GB, Apache-2.0; from `hf.co/mradermacher/Qwen3.5-4B-abliterated-GGUF:Q4_K_M`) and
+bakes Lily's personality into it — then it's instant. You now have a local AI with Lily's
+personality baked in. Nothing leaves your PC.
 
-> **Want a different personality?** Each one is a Modelfile in this folder. Build any
-> of them with `ollama create <name> -f <Modelfile>` and switch between them in the
-> app's model dropdown. See `docs/personas.md` for how to make your own.
+> **Want a different personality or a lighter base?** Each one is a Modelfile in this folder
+> (`Modelfile.lily-g4b` is a smaller ~2.5 GB alternative base). Build any of them with
+> `ollama create <name> -f <Modelfile>` and switch between them in the app's model dropdown.
+> See `docs/personas.md` for how to make your own.
 
 **7. Give her a face and a voice (optional but recommended):**
 - Drop any `.vrm` avatar file into `assets\avatars\` — pick it later from her menu, want to make your own custom VRM? I used VRoidStudio to help me
@@ -295,6 +302,11 @@ She'll meet you anew — no grudges, no baggage.
   (no executable involved). Check the detection name; if you trust where you got the
   folder, add a scan exclusion for just this folder. Never turn off real-time protection
   globally. `setup-lily.bat` can trigger the same warning.
+- If Norton quarantined `scripts\setup-stt.ps1` (speech-to-text installer) or
+  `scripts\setup-chatterbox.ps1` (optional GPU voice): restore that file from
+  Norton → Security → Quarantine / allow that one file, then re-run `setup-lily.bat`.
+  You can skip `setup-stt.ps1` — text chat and CPU voice still work; only mic
+  transcription needs it.
 
 **The phone app can't connect / shows a certificate or SSL error.**
 - Make sure phone mode is running (`Start Lily Phone.bat`) — the desktop-only `Start Lily`

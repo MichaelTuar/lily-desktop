@@ -10,7 +10,7 @@ echo.
 echo  This guided script does the one-time setup on this PC:
 echo    1. Checks Node.js and Ollama (offers the winget install command if missing)
 echo    2. Installs Lily's Node dependencies (npm install)
-echo    3. Builds her persona model (ollama create lily-g4b - first time downloads it)
+echo    3. Builds her persona model (ollama create lily-qwen35 - first time downloads it)
 echo       and creates your private phone pairing token (tunnel\pairing-token.txt)
 echo    4. Installs the Python pieces: CPU voice (PocketTTS), speech-to-text
 echo       (faster-whisper + base.en model download), optional GPU voice (Chatterbox)
@@ -25,12 +25,13 @@ echo    - Some antivirus tools (e.g. Norton) may flag the launcher .ps1 files or
 echo      backend-err.log, because they start background programs and log to a
 echo      file. That is a known false positive for this project. Only if you
 echo      trust where you got this folder, add a scan exclusion for it.
-echo    - Norton can also flag scripts\setup-chatterbox.ps1 / setup-stt.ps1: they
-echo      download and install Python packages (PyTorch etc.), which looks like
-echo      "downloading an installer" to antivirus heuristics. They are plain text
-echo      scripts that only run pip against python.org / pytorch.org / PyPI. If
-echo      Norton quarantines one, restore it / allow that one file - only if you
-echo      trust where this folder came from. Do not disable your antivirus.
+echo    - Norton has been known to quarantine scripts\setup-stt.ps1 (speech-to-text)
+echo      or scripts\setup-chatterbox.ps1 (optional GPU voice) as a false positive - they
+echo      download Python packages/model files, which looks like "downloading an installer".
+echo      If Norton blocks one: open Norton -^> Security -^> Quarantine, restore that file
+echo      (or allow that one file), then run setup-lily.bat again. Skipping it is safe:
+echo      text chat and CPU voice still work without speech-to-text. Never disable your
+echo      antivirus globally and only restore files if you trust where this folder came from.
 echo    - Lily is fully offline after setup. Downloads happen only for npm
 echo      packages, the Ollama base model, and the Python packages + models
 echo      this script installs (speech-to-text ~140 MB, GPU voice several GB).
@@ -98,18 +99,18 @@ if errorlevel 1 goto :npm_failed
 echo [ok] npm install finished.
 
 echo.
-echo [..] Checking for the persona model "lily-g4b" ...
-ollama list 2>nul | findstr /I /C:"lily-g4b" >nul
+echo [..] Checking for the persona model "lily-qwen35" ...
+ollama list 2>nul | findstr /I /C:"lily-qwen35" >nul
 if not errorlevel 1 goto :model_ok
-echo [..] Building "lily-g4b" from Modelfile.lily-g4b.
+echo [..] Building "lily-qwen35" from Modelfile.lily-qwen35.
 echo      The first time, Ollama downloads the ~3 GB base model - this can take a while.
-ollama create lily-g4b -f "Modelfile.lily-g4b"
+ollama create lily-qwen35 -f "Modelfile.lily-qwen35"
 if errorlevel 1 goto :model_failed
 echo [ok] Persona model built.
 goto :token_create
 
 :model_ok
-echo [ok] Persona model "lily-g4b" is already built.
+echo [ok] Persona model "lily-qwen35" is already built.
 goto :token_create
 
 :npm_failed
@@ -146,9 +147,15 @@ if not errorlevel 1 echo [ok] CPU voice packages ready.
 
 echo.
 echo [..] Setting up speech-to-text (faster-whisper + Whisper base.en model, ~140 MB)...
+if not exist "scripts\setup-stt.ps1" goto :stt_missing
 powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\setup-stt.ps1"
-if errorlevel 1 echo [!!] Speech-to-text setup did not finish. Text chat still works - re-run setup-lily.bat to try again.
+if errorlevel 1 echo [!!] Speech-to-text setup did not finish (if Norton quarantined setup-stt.ps1, restore/allow that file in Norton Quarantine, then re-run setup-lily.bat). Text chat and CPU voice still work without it.
 if not errorlevel 1 echo [ok] Speech-to-text ready.
+goto :stt_done
+:stt_missing
+echo [!!] scripts\setup-stt.ps1 is missing - your antivirus (Norton sometimes flags it as a false positive) may have quarantined it.
+echo      Text chat and the rest of Lily still work. To enable speech-to-text later: restore/allow setup-stt.ps1 in Norton, then re-run setup-lily.bat.
+:stt_done
 
 echo.
 echo  Optional GPU voice (Chatterbox Turbo): richer cloned voice, needs an NVIDIA

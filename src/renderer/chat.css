@@ -52,6 +52,35 @@ body {
   cursor: move;
 }
 
+#chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+#chat-cast-back {
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid rgba(var(--chat-tint), 0.2);
+  background: rgba(var(--chat-tint), 0.1);
+  color: rgb(var(--chat-fg));
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+#chat-cast-back svg { display: block; pointer-events: none; }
+#chat-cast-back:hover {
+  background: rgba(var(--chat-tint), 0.2);
+  border-color: rgba(var(--chat-tint), 0.45);
+}
+#chat-cast-back:active { transform: translateY(1px); }
 #chat-title {
   font-weight: 600;
   letter-spacing: 0.2px;
@@ -1192,6 +1221,7 @@ body {
 /* ===========================================================================
    Doodle stickers in bubbles + the doodle picker beside "+"
    =========================================================================== */
+#chat-messages .msg .msg-action { font-style: italic; opacity: 0.88; }
 #chat-messages .msg .msg-doodle {
   display: inline-flex;
   align-items: center;

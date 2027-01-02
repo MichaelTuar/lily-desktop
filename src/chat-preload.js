@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld('lilyChat', {
   resetPosition: () => ipcRenderer.send('chat:reset-position'),
   // Native file picker -> copies a custom voice clip into the voices folder.
   addVoice: () => ipcRenderer.invoke('voice:add'),
+  getVoices: () => ipcRenderer.invoke('voice:list'),
   openVoicesFolder: () => ipcRenderer.send('voice:open-folder'),
   // Read a file the user attached in the chat (bytes only, never a path).
   extractAttachment: (payload) => ipcRenderer.invoke('chat:extract-attachment', payload),
@@ -65,6 +66,16 @@ contextBridge.exposeInMainWorld('lilyChat', {
   setExtrasPrefs: (prefs) => ipcRenderer.invoke('extras:set-prefs', prefs || {}),
   // Build "Our Year with Lily" in data/ and open it (private, offline HTML).
   makeYearKeepsake: () => ipcRenderer.invoke('keepsake:year'),
+  // ---- Cast: which friend is active + live character switches ----
+  getCharacter: () => ipcRenderer.invoke('character:get'),
+  openCastPicker: () => ipcRenderer.invoke('character:open-picker'),
+  getPickerOnLaunch: () => ipcRenderer.invoke('character:get-picker-on-launch'),
+  setPickerOnLaunch: (on) => ipcRenderer.invoke('character:set-picker-on-launch', !!on),
+  onCharacterChanged: (fn) => {
+    const listener = (_event, info) => { try { fn(info || {}); } catch (e) {} };
+    ipcRenderer.on('character:changed', listener);
+    return () => ipcRenderer.removeListener('character:changed', listener);
+  },
   log: (message) => ipcRenderer.send('chat:log', String(message)),
   onSendText: (fn) => {
     const listener = (_event, text) => { try { fn(text); } catch (e) {} };

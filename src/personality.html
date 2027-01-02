@@ -36,9 +36,9 @@
 <body>
 <h1>Their personality</h1>
 <div class="sub">One file on this PC (data/persona.json) — the phone and both desktop paths read the same
-one, so they are this person everywhere. Leave it empty and their built-in voice answers. Never logged, never uploaded.</div>
+one. Add anything about you or how you want them to talk: it layers on top of who they already are. Leave it empty and their full built-in self answers. Never logged, never uploaded.</div>
 
-<textarea id="prompt" placeholder="Who are they? Write their personality here…"></textarea>
+<textarea id="prompt" placeholder="Add anything about you or how you want them to talk - it layers on top of who they already are..."></textarea>
 <div class="row">
   <button id="loadExample">Load example</button>
   <button id="save" class="primary">Save</button>
@@ -163,7 +163,7 @@ one, so they are this person everywhere. Leave it empty and their built-in voice
     if (!exampleText) return;
     state.prompt = exampleText;
     $('prompt').value = state.prompt;
-    $('status').textContent = 'Example loaded — edit it, then Save.';
+    $('status').textContent = 'Example add-on loaded - edit it, then Save. It stacks on top of who they already are.';
   });
 
   $('save').addEventListener('click', async () => {
@@ -173,7 +173,7 @@ one, so they are this person everywhere. Leave it empty and their built-in voice
       temperature: state.temperature,
       numCtx: state.numCtx,
     });
-    $('status').textContent = (r && r.ok) ? 'Saved — this is who they are now.' : ((r && r.error) || 'Could not save.');
+    $('status').textContent = (r && r.ok) ? 'Saved - your notes are layered on top of who they are.' : ((r && r.error) || 'Could not save.');
   });
 
   (async () => {

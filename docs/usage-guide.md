@@ -353,7 +353,12 @@ TALKING TO LILY (MICROPHONE):
                    the main key is used, e.g. Ctrl+V -> V). You can also HOLD the
                    mic button itself to talk in this mode.
                    The push-to-talk key works while the Lily Chat window is
-                   focused (click the chat window or message box first). Open mic
+                   focused - click anywhere in the chat window except a text box
+                   first. While you are typing in the message box (or any other
+                   text box), the key types normally: if your push-to-talk key is
+                   F, "for" is typed as "for" and does not start recording. To
+                   talk while the message box has the caret, hold the mic button
+                   (or click the header/messages area and hold the key). Open mic
                    keeps listening while you use other apps.
 - "Send right away?" (in the same settings panel): when ON, every transcription
   is sent to Lily immediately instead of waiting in the message box - it works
@@ -554,8 +559,10 @@ IF SOMETHING DOES NOT WORK
   the mic button again. If Open mic failed, it pauses - click the mic button to
   retry once the mic works.
 - Push-to-talk key does nothing in another app: the key is listened for while
-  the Lily Chat window is the focused/active window (click the chat window first).
-  Open mic is the mode that keeps listening while you use other apps.
+  the Lily Chat window is the focused/active window (click the chat window first,
+  away from a text box). While you are typing in the message box the key just
+  types normally, so hold the mic button to talk from there. Open mic is the mode
+  that keeps listening while you use other apps.
 - "I did not catch any words": the recording was silent or too quiet - speak a
   little louder/closer, and hold the push-to-talk key for the whole sentence.
 - To stop everything: right-click Lily and choose "Quit Lily", then press Ctrl+C in

@@ -9,12 +9,16 @@ const {
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const { pathToFileURL, fileURLToPath } = require('node:url');
 const { listModels, generateReply, generateReplyInfo } = require('./llama');
 const { extractAttachment } = require('./attachments');
 const { readMemory } = require('../backend/memory');
-const { DIARY_FILE } = require('../backend/diary');
+const { diaryFile } = require('../backend/diary');
+const store = require('../backend/character-store');
 const { composeFollowUp, composeAmbient } = require('../backend/spontaneous');
-const { PERSONA_EXAMPLE } = require('./persona-example');
+// Layered personality (guardrail + baked sheet + add-ons): one shared module
+// with backend/server.js and src/llama.js. The persona file is add-ons only.
+const { ADDON_EXAMPLE, normalizeAddon, normalizeCharacter, CHARACTERS, CHARACTER_ORDER } = require('../backend/characters');
 
 // ---------------------------------------------------------------------------
 // Paths & constants
@@ -25,8 +29,9 @@ const RENDERER_DIR = path.join(__dirname, 'renderer');
 const DATA_DIR = path.join(ROOT, 'data');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const LOG_FILE = path.join(DATA_DIR, 'session.log');
-const HISTORY_FILE = path.join(DATA_DIR, 'chat-history.jsonl');
-const SPONT_FILE = path.join(DATA_DIR, 'spontaneous.json');
+// Per-character data files live in data/characters/<activeCharacter>/ (character-store).
+function historyFile() { return store.charFile(activeCharacter, 'history'); }
+function spontFile() { return store.charFile(activeCharacter, 'spontaneous'); }
 const HISTORY_MAX_BYTES = 2 * 1024 * 1024; // rotate past ~2 MB
 const HISTORY_KEEP_LINES = 1200;           // ...keeping the newest of these
 const HISTORY_LOAD_LINES = 60;             // entries restored into the window
@@ -61,6 +66,8 @@ const SCALE_PRESETS = [
 const MARGIN_X = 24;
 const MARGIN_BOTTOM = 8;
 const DEBUG = process.env.LILY_DEBUG === '1' || process.env.LILY_DEBUG === 'true';
+// Test-only: never show any window (used by the hidden end-to-end cast/switch tests).
+const TEST_HIDDEN = process.env.LILY_TEST_HIDDEN === '1';
 
 // Chat replies may start speaking without a fresh click/keypress (e.g. a voice
 // preview right after picking a file), so allow audio playback in our window.
@@ -115,6 +122,8 @@ function defaultSettings() {
     // Last-picked VRM avatar (filename in assets/avatars/), persisted so the
     // avatar you chose is remembered across restarts instead of resetting to Lily.
     vrm: 'Lily.vrm',
+    activeCharacter: 'lily',
+    castPickerOnLaunch: true,
     // Spontaneous speech ("Her own thoughts"): rare memory follow-ups +
     // ambient musings, with hard cooldowns. Toggled in the right-click menu.
     spontaneous: true,
@@ -181,6 +190,8 @@ function loadSettings() {
       base.lightScale = Number.isFinite(ls) ? Math.min(1.5, Math.max(0.2, ls)) : 1.0;
       base.spontaneous = raw.spontaneous !== false;
       base.vrm = typeof raw.vrm === 'string' && raw.vrm ? raw.vrm : 'Lily.vrm';
+      base.activeCharacter = typeof raw.activeCharacter === 'string' ? raw.activeCharacter : '';
+      base.castPickerOnLaunch = raw.castPickerOnLaunch !== false;
       base.extras = normalizeExtras(raw.extras);
       base.firstRunAt = Number.isFinite(Number(raw.firstRunAt)) && Number(raw.firstRunAt) > 0 ? Number(raw.firstRunAt) : null;
       // Preserve extra keys the whitelist above does not know about
@@ -214,6 +225,51 @@ ensureDataDir();
 try { fs.mkdirSync(VOICES_DIR, { recursive: true }); } catch (e) {}
 try { fs.writeFileSync(LOG_FILE, ''); } catch (e) {}
 const settings = loadSettings();
+// Cast init: register custom (user-added) friends, run the one-time migration of the
+// old single data files into data/characters/lily/, and resolve the active friend.
+try { store.registerCustomCharacters(); store.ensureMigrated(); } catch (e) { log('character store init failed: ' + (e && e.message)); }
+if (!CHARACTERS[settings.activeCharacter] || CHARACTERS[settings.activeCharacter].hidden) settings.activeCharacter = store.readActiveCharacter();
+if (!CHARACTERS[settings.activeCharacter] || CHARACTERS[settings.activeCharacter].hidden) settings.activeCharacter = 'lily';
+let activeCharacter = settings.activeCharacter;
+function characterInfo(id) {
+  const c = CHARACTERS[id || activeCharacter] || CHARACTERS.lily;
+  return { id: c.id, name: c.name, color: c.color || '#e58aa8', flower: c.flower || 'star', tagline: c.tagline || '', voice: c.voice || '', avatar: c.avatar || '', locked: !!c.locked, custom: !!c.custom };
+}
+function characterList() {
+  return CHARACTER_ORDER.filter((id) => CHARACTERS[id] && !CHARACTERS[id].hidden).map((id) => {
+    const info = characterInfo(id); let hasHistory = false; let lastTs = 0;
+    try { const st = fs.statSync(store.charFile(id, 'history')); hasHistory = st.size > 0; lastTs = st.mtimeMs; } catch (e) {}
+    return Object.assign(info, { active: id === activeCharacter, hasHistory, lastTs });
+  });
+}
+// A full character switch: active char + VRM + voice/thread/toggles (renderer reacts to
+// 'character:changed') + per-character persona/memory/history files follow automatically.
+function switchCharacter(id, opts) {
+  const o = opts || {};
+  const k = String(id == null ? '' : id).trim().toLowerCase();
+  if (!CHARACTERS[k] || CHARACTERS[k].hidden) return false;
+  activeCharacter = k;
+  settings.activeCharacter = k;
+  const c = CHARACTERS[k];
+  try {
+    const avatarPath = c.avatar && path.join(ASSETS_DIR, 'avatars', c.avatar);
+    if (avatarPath && fs.existsSync(avatarPath) && currentVrm !== c.avatar) {
+      currentVrm = c.avatar; settings.vrm = c.avatar;
+      sendCommand({ type: 'set-model', url: '/assets/avatars/' + c.avatar });
+    }
+  } catch (e) {}
+  saveSettings();
+  const info = characterInfo(k);
+  try { if (chatWin && !chatWin.isDestroyed()) chatWin.webContents.send('character:changed', info); } catch (e) {}
+  try { if (personalityWin && !personalityWin.isDestroyed()) personalityWin.webContents.send('character:changed', info); } catch (e) {}
+  try { rebuildTrayMenu(); } catch (e) {}
+  if (o.reveal && !TEST_HIDDEN) {
+    try { if (win && !win.isDestroyed()) { win.showInactive(); win.setAlwaysOnTop(settings.alwaysOnTop, 'screen-saver'); } } catch (e) {}
+    try { showChatWindow(); } catch (e) {}
+  }
+  log('character switched to ' + k);
+  return true;
+}
 if (!settings.firstRunAt) {
   // First launch on this PC: start the desk plant's slow clock now and persist it.
   settings.firstRunAt = Date.now();
@@ -241,6 +297,8 @@ let lastRenderInfo = null;
 let currentVrm = 'Lily.vrm';
 try {
   if (settings.vrm && fs.existsSync(path.join(ASSETS_DIR, 'avatars', settings.vrm))) currentVrm = settings.vrm;
+  const acBoot = CHARACTERS[activeCharacter];
+  if (acBoot && acBoot.avatar && fs.existsSync(path.join(ASSETS_DIR, 'avatars', acBoot.avatar))) currentVrm = acBoot.avatar;
 } catch (e) { /* keep default */ }
 
 // ---------------------------------------------------------------------------
@@ -304,7 +362,7 @@ function registerAppProtocol() {
 
       let baseDir;
       let target;
-      if (normalized === 'personality.html' || normalized === 'clipboard.html') {
+      if (normalized === 'personality.html' || normalized === 'clipboard.html' || normalized === 'cast.html') {
         // The two small tool windows live in src/ next to main.js. They are
         // served through app:// like the renderer pages: the offline network
         // lock cancels file:// requests, which used to leave these windows blank.
@@ -623,6 +681,107 @@ async function chooseVrmAndSwitch() {
 }
 
 // ---------------------------------------------------------------------------
+// Lily's Game Night — offline game launcher (Desktop HTML files)
+// ---------------------------------------------------------------------------
+// The 10 standalone games live as HTML files on your Desktop (with their
+// voiceclips/ and Bouquet-backgrounds/ folders beside them). Each opens in a
+// locked-down window: its own storage bucket (persist:lily-games) that only
+// reads local files inside the Desktop folder, no Node, no preload, sandbox,
+// popups denied, navigation locked, and every network request cancelled.
+const GAMES = [
+  { id: 'bouquet', label: 'Bouquet — Violet', file: "Bouquet - Lily's Game Night.html" },
+  { id: 'petal-drop', label: 'Petal Drop — Lily & The Assistant', file: "Assistant.exe - Petal Drop - Lily's Game Night.html" },
+  { id: 'minigolf', label: 'Mini Golf — Lily', file: "Mini Golf - Lily's Game Night.html" },
+  { id: 'pool', label: 'Pool — Ren', file: "Pool - Lily's Game Night.html" },
+  { id: 'bingo', label: 'Bingo — Oren', file: "Bingo - Lily's Game Night.html" },
+  { id: 'chess', label: 'Chess — Noah', file: "Chess - Lily's Game Night.html" },
+  { id: 'checkers', label: 'Checkers — Violet', file: "Checkers - Lily's Game Night.html" },
+  { id: 'petal-four', label: 'Petal Four — Iris', file: "Petal Four - Lily's Game Night.html" },
+  { id: 'cheat', label: 'Cheat — hosted by The Assistant', file: "Cheat - Lily's Game Night.html" },
+  { id: 'petal-fleet', label: 'Petal Fleet — Noah', file: "Petal Fleet - Lily's Game Night.html" },
+];
+const gameWins = new Map();
+let gamesSession = null;
+
+function gamesDir() {
+  try { return app.getPath('desktop'); } catch (e) { return path.join(process.env.USERPROFILE || '', 'Desktop'); }
+}
+function gameFileAllowed(file) {
+  try {
+    const root = path.normalize(gamesDir());
+    const target = path.normalize(file);
+    const rel = path.relative(root, target);
+    return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  } catch (e) { return false; }
+}
+function getGamesSession() {
+  if (gamesSession) return gamesSession;
+  const ses = session.fromPartition('persist:lily-games');
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    const u = details.url || '';
+    let allowed = u.startsWith('data:') || u.startsWith('blob:') || u.startsWith('devtools://');
+    if (!allowed && u.startsWith('file://')) {
+      try { allowed = gameFileAllowed(fileURLToPath(u)); } catch (e) { allowed = false; }
+    }
+    if (!allowed) { log('game window blocked request: ' + u); callback({ cancel: true }); return; }
+    callback({});
+  });
+  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  ses.setPermissionCheckHandler(() => false);
+  gamesSession = ses;
+  return ses;
+}
+function gamesSubmenu() {
+  const dir = gamesDir();
+  const items = GAMES.map((g) => {
+    const exists = fs.existsSync(path.join(dir, g.file));
+    return { label: exists ? g.label : g.label + ' (not found on Desktop)', enabled: exists, click: () => openGame(g.id) };
+  });
+  items.push({ type: 'separator' });
+  items.push({ label: '100% offline · files in your Desktop folder', enabled: false });
+  return items;
+}
+function openGame(id) {
+  const g = GAMES.find((x) => x.id === id);
+  if (!g) return;
+  const file = path.join(gamesDir(), g.file);
+  if (!fs.existsSync(file)) { log('game file missing: ' + file); return; }
+  const prev = gameWins.get(g.id);
+  if (prev && !prev.isDestroyed()) { prev.show(); prev.focus(); return; }
+  const startUrl = pathToFileURL(file).toString();
+  const gw = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 820,
+    minHeight: 580,
+    title: g.label + " — Lily's Game Night",
+    backgroundColor: '#12101a',
+    autoHideMenuBar: true,
+    webPreferences: {
+      session: getGamesSession(),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false,
+      webviewTag: false,
+      devTools: false,
+    },
+  });
+  try { if (fs.existsSync(ICON_FILE)) gw.setIcon(ICON_FILE); } catch (e) {}
+  gw.webContents.on('will-navigate', (e, url) => {
+    if (url !== startUrl && !url.startsWith(startUrl + '#')) e.preventDefault();
+  });
+  gw.webContents.on('will-redirect', (e) => e.preventDefault());
+  gw.webContents.on('will-attach-webview', (e) => e.preventDefault());
+  gw.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  gw.on('closed', () => { gameWins.delete(g.id); });
+  gameWins.set(g.id, gw);
+  gw.loadURL(startUrl).catch((err) => log('game load failed: ' + (err && err.message)));
+  log('game opened: ' + g.id);
+}
+
+// ---------------------------------------------------------------------------
 // Context menu (right-click on Lily)
 // ---------------------------------------------------------------------------
 function showContextMenu() {
@@ -665,10 +824,20 @@ function showContextMenu() {
     },
     { type: 'separator' },
     {
-      label: 'Avatar',
+      label: 'Avatar (switch character)',
       submenu: [
-        ...avatarVrmFiles().map((f) => ({
-          label: f,
+        ...CHARACTER_ORDER.filter((id) => CHARACTERS[id] && !CHARACTERS[id].hidden && CHARACTERS[id].avatar).map((id) => {
+          const c = CHARACTERS[id];
+          return {
+            label: c.name + (c.tagline ? ' — ' + c.tagline : ''),
+            type: 'radio',
+            checked: activeCharacter === id,
+            click: () => { switchCharacter(id, { reveal: true }); },
+          };
+        }),
+        { type: 'separator' },
+        ...avatarVrmFiles().filter((f) => !CHARACTER_ORDER.some((id) => CHARACTERS[id] && CHARACTERS[id].avatar === f)).map((f) => ({
+          label: f + ' (pet / model only)',
           type: 'radio',
           checked: currentVrm === f,
           click: () => {
@@ -676,12 +845,13 @@ function showContextMenu() {
             settings.vrm = f;
             saveSettings();
             sendCommand({ type: 'set-model', url: '/assets/avatars/' + f });
-            log('avatar switched to ' + f);
+            log('avatar model switched to ' + f);
           },
         })),
-        { label: 'Choose VRM…', click: () => { chooseVrmAndSwitch(); } },
+        { label: 'Choose VRM…', click: () => chooseVrmAndSwitch() },
       ],
     },
+    { label: 'Switch character…', click: () => openCastPicker() },
     { type: 'separator' },
     {
       label: 'Pose',
@@ -754,6 +924,9 @@ function showContextMenu() {
     { label: 'Reset Position', click: () => resetPosition() },
     { label: 'Reset Chat Position', click: () => resetChatPosition() },
     { label: 'Show Chat', click: () => showChatWindow() },
+    { label: "Games — Lily's Game Night", submenu: gamesSubmenu() },
+    { label: 'Switch character…', click: () => openCastPicker() },
+    { label: 'Cast picker on launch', type: 'checkbox', checked: settings.castPickerOnLaunch !== false, click: (mi) => { settings.castPickerOnLaunch = mi.checked; saveSettings(); rebuildTrayMenu(); } },
     { label: 'Open Voices Folder', click: () => openVoicesFolder() },
     { label: 'Open Diary', click: () => openDiary() },
     { type: 'separator' },
@@ -801,6 +974,9 @@ function rebuildTrayMenu() {
     { label: 'Reset Position', click: () => resetPosition() },
     { label: 'Reset Chat Position', click: () => resetChatPosition() },
     { label: 'Show Chat', click: () => showChatWindow() },
+    { label: "Games — Lily's Game Night", submenu: gamesSubmenu() },
+    { label: 'Switch character…', click: () => openCastPicker() },
+    { label: 'Cast picker on launch', type: 'checkbox', checked: settings.castPickerOnLaunch !== false, click: (mi) => { settings.castPickerOnLaunch = mi.checked; saveSettings(); rebuildTrayMenu(); } },
     { label: 'Open Voices Folder', click: () => openVoicesFolder() },
     { label: 'Open Diary', click: () => openDiary() },
     { type: 'separator' },
@@ -877,7 +1053,7 @@ function createWindow() {
   interactive = false;
 
   win.once('ready-to-show', () => {
-    if (win) win.showInactive();
+    if (win && !launchPickerPending && !TEST_HIDDEN) win.showInactive();
   });
 
   win.webContents.on('did-fail-load', (_e, code, desc, url) => {
@@ -1018,7 +1194,7 @@ function createChatWindow() {
   }
 
   chatWin.once('ready-to-show', () => {
-    if (chatWin) chatWin.showInactive();
+    if (chatWin && !launchPickerPending && !TEST_HIDDEN) chatWin.showInactive();
   });
 
   // Native drag-region moves / edge resizes update settings (debounced).
@@ -1140,7 +1316,7 @@ function pushVoiceStateToPet() {
 // chat window. The chat window only draws the countdown from the pushed end
 // time and speaks the announcements.
 // ---------------------------------------------------------------------------
-const STUDY_FILE = path.join(DATA_DIR, 'study.json');
+function studyFile() { return store.charFile(activeCharacter, 'study'); }
 let focusModeOn = !!settings.focusMode;
 let studyPhase = 'idle';       // 'idle' | 'focus' | 'break' | 'paused'
 let studyEndsAt = 0;           // epoch ms when the current phase ends
@@ -1166,7 +1342,7 @@ function studyFocusMin() { return clampStudyMin(settings.focusMin, 25); }
 function studyBreakMin() { return clampStudyMin(settings.breakMin, 5); }
 
 function readStudyFile() {
-  try { return JSON.parse(fs.readFileSync(STUDY_FILE, 'utf8')) || {}; } catch (e) { return {}; }
+  try { return JSON.parse(fs.readFileSync(studyFile(), 'utf8')) || {}; } catch (e) { return {}; }
 }
 
 function localDayKey(when) {
@@ -1189,7 +1365,7 @@ function recordStudySession() {
   }
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(STUDY_FILE, JSON.stringify(d, null, 2), 'utf8');
+    fs.writeFileSync(studyFile(), JSON.stringify(d, null, 2), 'utf8');
   } catch (e) {
     log('study file write failed: ' + (e && e.message));
   }
@@ -1329,11 +1505,12 @@ function setFocusMode(on) {
 
 function openDiary() {
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    if (!fs.existsSync(DIARY_FILE)) {
-      fs.writeFileSync(DIARY_FILE, "# Lily's Diary\n\n(one line per day, in their own words)\n", 'utf8');
+    const f = diaryFile(activeCharacter);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    if (!fs.existsSync(f)) {
+      fs.writeFileSync(f, '# ' + characterInfo().name + "'s Diary\n\n(one line per day, in their own words)\n", 'utf8');
     }
-    shell.openPath(DIARY_FILE);
+    shell.openPath(f);
   } catch (e) {
     log('open diary failed: ' + (e && e.message));
   }
@@ -1387,7 +1564,7 @@ const GREETING_LINES = {
 
 function lastSeenGapHours() {
   try {
-    const lines = fs.readFileSync(HISTORY_FILE, 'utf8').split('\n').filter(Boolean);
+    const lines = fs.readFileSync(historyFile(), 'utf8').split('\n').filter(Boolean);
     for (let i = lines.length - 1; i >= 0; i--) {
       const e = JSON.parse(lines[i]);
       const t = Date.parse(e && e.ts);
@@ -1401,7 +1578,7 @@ function lastSeenGapHours() {
 // in a greeting reads like a stuck record; the point is warmth, not fixation.
 function freshFact() {
   try {
-    const facts = readMemory().facts || [];
+    const facts = readMemory(activeCharacter).facts || [];
     for (let i = facts.length - 1; i >= 0; i--) {
       const f = facts[i];
       if (!f || typeof f.text !== 'string' || !f.text.trim()) continue;
@@ -1496,7 +1673,7 @@ setInterval(() => {
 // ---------------------------------------------------------------------------
 function loadSpontState() {
   try {
-    const s = JSON.parse(fs.readFileSync(SPONT_FILE, 'utf8'));
+    const s = JSON.parse(fs.readFileSync(spontFile(), 'utf8'));
     if (s && typeof s === 'object') {
       return {
         lastFollowUpAt: Number(s.lastFollowUpAt) || 0,
@@ -1517,7 +1694,7 @@ if (!spontState.nextAmbientAt || spontState.nextAmbientAt < appStartMs) {
   spontState.nextAmbientAt = appStartMs + (5 + Math.random() * 10) * 60000;
 }
 function saveSpontState() {
-  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(SPONT_FILE, JSON.stringify(spontState, null, 2) + '\n', 'utf8'); } catch (e) {}
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(spontFile(), JSON.stringify(spontState, null, 2) + '\n', 'utf8'); } catch (e) {}
 }
 
 let lastChatActivityAt = appStartMs; // updated by every persisted chat message
@@ -1527,7 +1704,7 @@ let spontaneousInFlight = false;
 // The newest memory fact old enough to ask about (12h-10d) that she has not
 // already followed up on. Newest-first, so the follow-up feels current.
 function eligibleFact() {
-  const facts = readMemory().facts || [];
+  const facts = readMemory(activeCharacter).facts || [];
   const tried = new Set((spontState.triedFacts || []).map((t) => (t && t.text) || ''));
   for (let i = facts.length - 1; i >= 0; i--) {
     const f = facts[i];
@@ -1544,7 +1721,7 @@ function eligibleFact() {
 // The last few exchanges, for ambient context (labeled like the diary prompt).
 function recentConversation(n) {
   try {
-    const lines = fs.readFileSync(HISTORY_FILE, 'utf8').split('\n').filter(Boolean);
+    const lines = fs.readFileSync(historyFile(), 'utf8').split('\n').filter(Boolean);
     const out = [];
     for (let i = lines.length - 1; i >= 0 && out.length < (n || 6); i--) {
       const e = JSON.parse(lines[i]);
@@ -1635,6 +1812,32 @@ setInterval(() => { maybeSpontaneous().catch(() => {}); }, 60000);
 // validation rules. F2: the save log carries char counts, never words.
 // ---------------------------------------------------------------------------
 let personalityWin = null;
+// ---- Cast picker window (who are you talking to?) ---------------------------
+let castWin = null;
+let launchPickerPending = false;
+function openCastPicker() {
+  if (castWin && !castWin.isDestroyed()) { if (!TEST_HIDDEN) { castWin.show(); castWin.focus(); } return; }
+  castWin = new BrowserWindow({
+    width: 780, height: 620, resizable: false, minimizable: false, maximizable: false, show: false,
+    backgroundColor: '#1b1530', title: "Who are you talking to?",
+    webPreferences: { preload: path.join(__dirname, 'cast-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  try { castWin.setMenuBarVisibility(false); } catch (e) {}
+  castWin.once('ready-to-show', () => { if (castWin && !TEST_HIDDEN) castWin.show(); });
+  castWin.on('closed', () => {
+    castWin = null;
+    if (launchPickerPending) {
+      // Closed without picking: just reveal the last active friend as before.
+      launchPickerPending = false;
+      if (!TEST_HIDDEN) {
+        try { if (win && !win.isDestroyed()) { win.showInactive(); win.setAlwaysOnTop(settings.alwaysOnTop, 'screen-saver'); } } catch (e) {}
+        try { showChatWindow(); } catch (e) {}
+      }
+    }
+  });
+  castWin.loadURL(APP_ORIGIN + '/cast.html');
+}
+
 function openPersonalityWindow() {
   if (personalityWin && !personalityWin.isDestroyed()) {
     personalityWin.show();
@@ -1894,34 +2097,34 @@ function registerIpc() {
   // Same validation rules as the backend's /api/persona, same file, same
   // defaults — so the phone and the desktop can never disagree about who she is.
   ipcMain.handle('persona:load', async () => {
-    let p = { prompt: '', temperature: 0.78, numCtx: 4096 };
+    let p = { prompt: '', temperature: 0.78, numCtx: 4096, character: activeCharacter };
     try {
-      const raw = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'persona.json'), 'utf8'));
+      const raw = JSON.parse(fs.readFileSync(store.charFile(activeCharacter, 'persona'), 'utf8').replace(/^\uFEFF/, ''));
       if (raw && typeof raw === 'object') {
         p = {
-          prompt: typeof raw.prompt === 'string' ? raw.prompt : '',
+          prompt: normalizeAddon(typeof raw.prompt === 'string' ? raw.prompt : ''),
           temperature: Number.isFinite(raw.temperature) ? Math.max(0, Math.min(2, raw.temperature)) : 0.78,
           numCtx: [2048, 4096, 8192].includes(raw.numCtx) ? raw.numCtx : 4096,
+          character: activeCharacter,
         };
       }
     } catch (e) { /* first run or corrupt file: defaults */ }
-    return { ...p, example: PERSONA_EXAMPLE };
+    return { ...p, characterName: characterInfo().name, example: ADDON_EXAMPLE };
   });
   ipcMain.handle('persona:save', async (_event, payload) => {
     const body = payload || {};
-    let prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    let prompt = normalizeAddon(typeof body.prompt === 'string' ? body.prompt : '');
     if (prompt.length > 8000) prompt = prompt.slice(0, 8000);
     let temperature = null;
     const t = Number(body.temperature);
-    if (body.temperature !== null && body.temperature !== undefined && body.temperature !== '' && Number.isFinite(t)) {
-      temperature = Math.max(0, Math.min(2, t));
-    }
+    if (body.temperature !== null && body.temperature !== undefined && body.temperature !== '' && Number.isFinite(t)) temperature = Math.max(0, Math.min(2, t));
     let numCtx = null;
     if ([2048, 4096, 8192].includes(Number(body.numCtx))) numCtx = Number(body.numCtx);
     try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(path.join(DATA_DIR, 'persona.json'), JSON.stringify({ prompt, temperature, numCtx }, null, 2) + '\n', 'utf8');
-      log(`persona saved (${prompt.length} chars, temperature=${temperature}, numCtx=${numCtx}) [content logging off]`);
+      const f = store.charFile(activeCharacter, 'persona');
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      fs.writeFileSync(f, JSON.stringify({ prompt, temperature, numCtx }, null, 2) + '\n', 'utf8');
+      log(`persona saved for ${activeCharacter} (${prompt.length} chars, temperature=${temperature}, numCtx=${numCtx}) [content logging off]`);
       return { ok: true };
     } catch (e) {
       return { ok: false, error: 'Could not save the persona file.' };
@@ -1959,7 +2162,7 @@ function registerIpc() {
       const messages = Array.isArray(p.messages) ? p.messages : [];
       if (messages.length === 0) return { ok: false, error: 'Message is required.' };
       const images = Array.isArray(p.images) ? p.images.filter((s) => typeof s === 'string' && s) : [];
-      const info = await generateReplyInfo(messages, p.model || undefined, { images });
+      const info = await generateReplyInfo(messages, p.model || undefined, { images, character: activeCharacter, freeActions: !!p.freeActions });
       return { ok: true, reply: info.reply, modelUsed: info.modelUsed };
     } catch (err) {
       log('chat failed: ' + (err && err.message));
@@ -2010,14 +2213,15 @@ function registerIpc() {
         files: Array.isArray(e.files) ? e.files.slice(0, 8).map((f) => String((f && f.name) || f).slice(0, 160)) : undefined,
       });
       fs.mkdirSync(DATA_DIR, { recursive: true });
+      try { fs.mkdirSync(path.dirname(historyFile()), { recursive: true }); } catch (e0) {}
       // Rotate when the file gets big: keep the most recent lines only.
       try {
-        if (fs.existsSync(HISTORY_FILE) && fs.statSync(HISTORY_FILE).size > HISTORY_MAX_BYTES) {
-          const keep = fs.readFileSync(HISTORY_FILE, 'utf8').split('\n').filter(Boolean).slice(-HISTORY_KEEP_LINES);
-          fs.writeFileSync(HISTORY_FILE, keep.join('\n') + '\n', 'utf8');
+        if (fs.existsSync(historyFile()) && fs.statSync(historyFile()).size > HISTORY_MAX_BYTES) {
+          const keep = fs.readFileSync(historyFile(), 'utf8').split('\n').filter(Boolean).slice(-HISTORY_KEEP_LINES);
+          fs.writeFileSync(historyFile(), keep.join('\n') + '\n', 'utf8');
         }
       } catch (e2) { /* rotation is best-effort */ }
-      fs.appendFileSync(HISTORY_FILE, line + '\n', 'utf8');
+      fs.appendFileSync(historyFile(), line + '\n', 'utf8');
     } catch (err) {
       log('chat history log failed: ' + (err && err.message));
     }
@@ -2025,7 +2229,7 @@ function registerIpc() {
 
   ipcMain.handle('chat:load-history', async () => {
     try {
-      const raw = fs.readFileSync(HISTORY_FILE, 'utf8');
+      const raw = fs.readFileSync(historyFile(), 'utf8');
       const out = [];
       for (const line of raw.split('\n').filter(Boolean).slice(-HISTORY_LOAD_LINES)) {
         try {
@@ -2122,6 +2326,20 @@ function registerIpc() {
   });
 
   // ---- Custom voices folder ----
+  // Offline fallback list of the voices folder (used by the chat window when the
+  // backend proxy is offline): same shape as GET /api/voices.
+  ipcMain.handle('voice:list', async () => {
+    try {
+      const exts = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.aac', '.mp4', '.webm', '.opus'];
+      const files = fs.existsSync(VOICES_DIR) ? fs.readdirSync(VOICES_DIR).filter((f) => exts.includes(path.extname(f).toLowerCase())).sort() : [];
+      const voices = files.map((f) => {
+        const stem = path.basename(f, path.extname(f));
+        const name = stem.replace(/_/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase()) || stem;
+        return { id: f, name, engine: 'pockettts', ext: path.extname(f).slice(1).toLowerCase() };
+      });
+      return { voices };
+    } catch (e) { return { voices: [] }; }
+  });
   ipcMain.handle('voice:add', async () => {
     try { fs.mkdirSync(VOICES_DIR, { recursive: true }); } catch (e) {}
     const parent = (chatWin && !chatWin.isDestroyed()) ? chatWin : win;
@@ -2162,6 +2380,73 @@ function registerIpc() {
   });
 
   ipcMain.on('voice:open-folder', () => openVoicesFolder());
+
+  // ---- Cast: picker + character switching + custom friends --------------------
+  ipcMain.handle('character:get', async () => characterInfo());
+  ipcMain.handle('character:list', async () => ({ active: activeCharacter, characters: characterList(), pickerOnLaunch: settings.castPickerOnLaunch !== false }));
+  ipcMain.handle('character:choose', async (_event, id) => {
+    if (!switchCharacter(id, { reveal: true })) return { ok: false };
+    launchPickerPending = false;
+    if (castWin && !castWin.isDestroyed()) castWin.close();
+    return { ok: true };
+  });
+  ipcMain.handle('character:open-picker', async () => { openCastPicker(); return true; });
+  ipcMain.handle('character:close-picker', async () => { if (castWin && !castWin.isDestroyed()) castWin.close(); return true; });
+  ipcMain.handle('character:get-picker-on-launch', async () => settings.castPickerOnLaunch !== false);
+ipcMain.handle('character:set-picker-on-launch', async (_event, on) => { settings.castPickerOnLaunch = !!on; saveSettings(); rebuildTrayMenu(); return settings.castPickerOnLaunch; });
+  ipcMain.handle('character:pick-avatar', async () => {
+    const parent = (castWin && !castWin.isDestroyed()) ? castWin : win;
+    const r = await dialog.showOpenDialog(parent, { title: 'Choose an avatar for your friend', buttonLabel: 'Use this avatar', properties: ['openFile'], filters: [{ name: 'VRM avatars', extensions: ['vrm'] }, { name: 'All files', extensions: ['*'] }] });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+    const src = r.filePaths[0];
+    return { ok: true, path: src, name: path.basename(src, path.extname(src)) };
+  });
+  ipcMain.handle('character:pick-voice', async () => {
+    const parent = (castWin && !castWin.isDestroyed()) ? castWin : win;
+    const r = await dialog.showOpenDialog(parent, { title: 'Choose a voice reference clip (5-30 s of clean speech)', buttonLabel: 'Use this voice clip', properties: ['openFile'], filters: [{ name: 'Audio clips', extensions: ['wav', 'mp3', 'm4a', 'ogg', 'flac', 'aac'] }, { name: 'All files', extensions: ['*'] }] });
+    if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true };
+    return { ok: true, path: r.filePaths[0], name: path.basename(r.filePaths[0]) };
+  });
+  ipcMain.handle('character:save-custom', async (_event, payload) => {
+    try {
+      const p = payload || {};
+      const name = String(p.name || '').trim().slice(0, 40);
+      if (!name) return { ok: false, error: 'Please give your friend a name.' };
+      const baseId = 'c-' + (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 16) || Date.now().toString(36));
+      let finalId = baseId; let n = 2;
+      while (CHARACTERS[finalId]) { finalId = baseId + '-' + (n++); }
+      let avatar = null; let voice = null;
+      if (p.avatarPath && fs.existsSync(p.avatarPath)) {
+        const avatarDir = path.join(ASSETS_DIR, 'avatars'); fs.mkdirSync(avatarDir, { recursive: true });
+        avatar = 'Custom-' + finalId + (path.extname(p.avatarPath) || '.vrm');
+        await fs.promises.copyFile(p.avatarPath, path.join(avatarDir, avatar));
+      }
+      if (p.voicePath && fs.existsSync(p.voicePath)) {
+        fs.mkdirSync(VOICES_DIR, { recursive: true });
+        voice = 'custom-' + finalId + (path.extname(p.voicePath) || '.wav');
+        await fs.promises.copyFile(p.voicePath, path.join(VOICES_DIR, voice));
+      } else if (p.voiceExisting) {
+        voice = String(p.voiceExisting);
+      }
+      const saved = store.saveCustomCharacter({ id: finalId, name, tagline: p.tagline || '', color: p.color || '#8b5cd6', flower: p.flower || 'star', personality: p.personality || '', avatar, voice });
+      if (saved.ok) store.registerCustomCharacters();
+      log('custom friend saved: ' + finalId + ' (avatar ' + (avatar || 'none') + ', voice ' + (voice || 'none') + ')');
+      return saved;
+    } catch (err) {
+      log('custom friend save failed: ' + (err && err.message));
+      return { ok: false, error: (err && err.message) || 'Could not save your friend.' };
+    }
+  });
+  ipcMain.handle('character:delete-custom', async (_event, id) => {
+    const k = String(id || '').trim().toLowerCase();
+    const c = CHARACTERS[k];
+    if (!c || !c.custom) return { ok: false, error: 'not a custom friend' };
+    try { if (c.avatar) { const f = path.join(ASSETS_DIR, 'avatars', c.avatar); if (fs.existsSync(f)) fs.unlinkSync(f); } } catch (e) {}
+    try { if (c.voice && String(c.voice).startsWith('custom-')) { const f = path.join(VOICES_DIR, c.voice); if (fs.existsSync(f)) fs.unlinkSync(f); } } catch (e) {}
+    const r = store.deleteCustomCharacter(k);
+    if (r.ok && activeCharacter === k) switchCharacter('lily', { reveal: false });
+    return r;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -2184,9 +2469,11 @@ if (!gotLock) {
     registerAppProtocol();
     installNetworkLock();
     registerIpc();
+    launchPickerPending = settings.castPickerOnLaunch !== false;
     createWindow();
     createChatWindow();
     createTray();
+    if (launchPickerPending) openCastPicker();
 
     screen.on('display-removed', () => {
       if (win && !win.isDestroyed()) {

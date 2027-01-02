@@ -40,6 +40,16 @@ desktop.ini
 .env
 .env.*
 
+# extra secret safety net (keys, certs and pairing secrets never belong in git)
+*.pfx
+*.p12
+*.key
+*.pem
+*.crt
+*.cer
+pairing-token.txt
+passphrase.txt
+
 # keys / certificates (never push this)
 # WireGuard keys + the phone-door TLS certificate (private key + passphrase)
 # live in tunnel/ and stay on this PC only. See SECURITY-DECISIONS.md D19.

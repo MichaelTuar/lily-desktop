@@ -24,9 +24,26 @@
 # ============================================================================
 
 # This script lives in scripts\ - the project root is one folder up.
-$root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
+$root = Split-Path -Parent $PSScriptRoot
 $backendDir = Join-Path $root 'backend'
 $healthUrl = 'http://127.0.0.1:3001/api/health'
+
+# --- 0. Preflight: Node + backend files (clear message on a fresh PC) --------
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+  Write-Host '[!!] Node.js is not installed or not on PATH.' -ForegroundColor Red
+  Write-Host '     Run setup-lily.bat once first (it installs the Node.js pieces and Lily''s app files).' -ForegroundColor Yellow
+  exit 1
+}
+if (-not (Test-Path -LiteralPath (Join-Path $backendDir 'server.js'))) {
+  Write-Host ('[!!] Missing backend\server.js in this folder: ' + $root) -ForegroundColor Red
+  Write-Host '     Re-download/extract the full Lily Desktop ZIP (keep the backend folder beside the .bat files).' -ForegroundColor Yellow
+  exit 1
+}
+if (-not (Test-Path -LiteralPath (Join-Path $root 'node_modules'))) {
+  Write-Host '[!!] node_modules is missing - run setup-lily.bat once (or npm install) before starting Lily.' -ForegroundColor Red
+  Write-Host '     setup-lily.bat installs the Node dependencies and Lily''s app files.' -ForegroundColor Yellow
+  exit 1
+}
 
 function Test-BackendUp {
   try { Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true }
@@ -60,7 +77,16 @@ if (Test-BackendUp) {
     if (Test-BackendUp) { $ready = $true; break }
   }
   if ($ready) { Write-Host '[ok] Backend is ready.' -ForegroundColor Green }
-  else { Write-Host '[!!] Backend did not answer within 60s - launching the app anyway (voice needs it).' -ForegroundColor Yellow }
+  else {
+    Write-Host '[!!] Backend did not answer within 60s - check the backend window.' -ForegroundColor Yellow
+    $log = Join-Path $backendDir 'backend-err.log'
+    if (Test-Path -LiteralPath $log) {
+      $tail = Get-Content -LiteralPath $log -Tail 4 -ErrorAction SilentlyContinue
+      foreach ($line in $tail) { Write-Host "     $line" -ForegroundColor DarkYellow }
+    }
+    Write-Host '     Fix the error above and run Start Lily.bat again (or run setup-lily.bat once).' -ForegroundColor Yellow
+    exit 1
+  }
 }
 
 # --- 3. Lily app -------------------------------------------------------------

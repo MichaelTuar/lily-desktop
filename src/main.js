@@ -683,11 +683,12 @@ async function chooseVrmAndSwitch() {
 // ---------------------------------------------------------------------------
 // Lily's Game Night — offline game launcher (Desktop HTML files)
 // ---------------------------------------------------------------------------
-// The 10 standalone games live as HTML files on your Desktop (with their
+// The 10 standalone games ship inside the app's games\ folder (with their
 // voiceclips/ and Bouquet-backgrounds/ folders beside them). Each opens in a
 // locked-down window: its own storage bucket (persist:lily-games) that only
-// reads local files inside the Desktop folder, no Node, no preload, sandbox,
+// reads local files inside that games folder, no Node, no preload, sandbox,
 // popups denied, navigation locked, and every network request cancelled.
+// Older copies without a games\ folder fall back to the Desktop folder.
 const GAMES = [
   { id: 'bouquet', label: 'Bouquet — Violet', file: "Bouquet - Lily's Game Night.html" },
   { id: 'petal-drop', label: 'Petal Drop — Lily & The Assistant', file: "Assistant.exe - Petal Drop - Lily's Game Night.html" },
@@ -703,7 +704,19 @@ const GAMES = [
 const gameWins = new Map();
 let gamesSession = null;
 
+function bundledGamesDir() {
+  const candidates = [];
+  try { if (app && typeof app.getAppPath === 'function') candidates.push(path.join(app.getAppPath(), 'games')); } catch (e) {}
+  candidates.push(path.join(__dirname, '..', 'games'));
+  for (const dir of candidates) {
+    try { if (fs.existsSync(dir)) return dir; } catch (e) {}
+  }
+  return candidates[0];
+}
 function gamesDir() {
+  const bundled = bundledGamesDir();
+  try { if (fs.existsSync(bundled)) return bundled; } catch (e) {}
+  // Legacy fallback: older installs kept the games folder on the Desktop.
   try { return app.getPath('desktop'); } catch (e) { return path.join(process.env.USERPROFILE || '', 'Desktop'); }
 }
 function gameFileAllowed(file) {
@@ -735,10 +748,10 @@ function gamesSubmenu() {
   const dir = gamesDir();
   const items = GAMES.map((g) => {
     const exists = fs.existsSync(path.join(dir, g.file));
-    return { label: exists ? g.label : g.label + ' (not found on Desktop)', enabled: exists, click: () => openGame(g.id) };
+    return { label: exists ? g.label : g.label + ' (not found)', enabled: exists, click: () => openGame(g.id) };
   });
   items.push({ type: 'separator' });
-  items.push({ label: '100% offline · files in your Desktop folder', enabled: false });
+  items.push({ label: '100% offline · files in the games folder', enabled: false });
   return items;
 }
 function openGame(id) {

@@ -37,7 +37,7 @@ Capcom.)
 **The 15-second version:** local-first architecture, tested security, and an encrypted phone link — all running on hardware you own.
 
 - **Local-first by design:** a sandboxed Electron UI (no Node in the renderer, locked-down `app://` shell) talking to a loopback-only Node backend (`127.0.0.1:3001`) that handles Ollama chat, local TTS/STT and memory. No cloud, no accounts, no telemetry.
-- **Security that's tested, not just claimed:** a 96-check automated suite (`npm test`), an OWASP Top 10:2025 self-review, fail-closed TLS pinning (no public CA trusted), and **0 `npm audit` vulnerabilities** across 91 packages at publish time.
+- **Security that's tested, not just claimed:** a 97-check automated suite (`npm test`), an OWASP Top 10:2025 self-review, fail-closed TLS pinning (no public CA trusted), and **0 `npm audit` vulnerabilities** across 91 packages at publish time.
 - **Encrypted phone link:** HTTPS-only on port 3443 over home Wi-Fi or an optional WireGuard tunnel (double-encrypted), with a universal Android APK that carries **no token, certificate or PC address** — first-run pairing pins the user's own PC certificate at runtime.
 
 ## Architecture
@@ -79,7 +79,7 @@ code path to do it.
 The security work is documented like the rest of the project — decisions, evidence,
 and what was *not* tested:
 
-- **Run the proof yourself:** `npm test` runs **96 checks** against a disposable backend
+- **Run the proof yourself:** `npm test` runs **97 checks** against a disposable backend
   (free port, fresh random token per run, temp data files, mock Ollama — your real
   backend, data, and logs are never touched). `npm run test:security:quick` skips the 5
   giant-upload checks for a fast pass (73 checks). `npm audit` reports **0
@@ -162,6 +162,7 @@ provide Lily: useful for asking questions, brainstorming, or getting help with d
 - **Voice cloning from any reference clip** — drop a voice clip (WAV/MP3) into `voices/`
   and she speaks with it, with loudness matching and instant engine fallback
 - Local speech-to-text (faster-whisper) with push-to-talk
+- **Game Night right on the desktop:** right-click the avatar or tray -> **Games - Lily's Game Night** opens any of the ten games bundled in the app's `games\` folder (HTML games, Ogg voice clips and Bouquet backgrounds, 100% offline) in a locked-down window - no files need to sit on your Desktop
 
 **Mind**
 - Local LLM via **Ollama** — any model, per message; persona **Modelfiles** let you
@@ -237,7 +238,7 @@ downloads the base GGUF), creates your private phone pairing token, installs the
 voice packages, sets up speech-to-text (faster-whisper packages + the ~140 MB Whisper
 `base.en` model, downloaded separately because GitHub rejects files over 100 MB), offers
 the optional GPU voice engine (Chatterbox Turbo, a several-GB one-time download), and
-runs the 96-check security self-test. It asks for Administrator (UAC) only if you choose
+runs the 97-check security self-test. It asks for Administrator (UAC) only if you choose
 the optional HTTPS phone step. It is a guided installer, not a silent one — every step is
 printed in plain English, and re-running it is safe (finished steps are kept or skipped).
 The large model files are gitignored and downloaded by setup, never stored in the repo.

@@ -44,9 +44,22 @@ function Test-IsAdmin {
   return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+function Get-AllAdapters {
+  try { return @(Get-NetAdapter -ErrorAction SilentlyContinue) } catch { return @() }
+}
+
 function Get-TetherAdapters {
-  @(Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
-    Where-Object { $_.InterfaceDescription -match $TetherPattern })
+  # Get-NetAdapter -IncludeHidden exists on Windows 10/11, but fall back to a
+  # plain Get-NetAdapter if this PowerShell/NetAdapter build rejects the flag.
+  try {
+    return @(Get-NetAdapter -IncludeHidden -ErrorAction Stop |
+      Where-Object { $_.InterfaceDescription -match $TetherPattern })
+  } catch {
+    try {
+      return @(Get-NetAdapter -ErrorAction SilentlyContinue |
+        Where-Object { $_.InterfaceDescription -match $TetherPattern })
+    } catch { return @() }
+  }
 }
 
 function ConvertTo-UInt32([string]$ip) {
@@ -68,7 +81,7 @@ function Test-IPInIPv4Prefix([string]$ip, [string]$network, [int]$bits) {
 
 # --- Read-only analysis: what (if anything) needs fixing? --------------------
 $tether = @(Get-TetherAdapters)
-$allAdapters = @(Get-NetAdapter -ErrorAction SilentlyContinue)
+$allAdapters = @(Get-AllAdapters)
 $tetherIdx = @($tether | ForEach-Object { $_.ifIndex })
 $upTether = @($tether | Where-Object { $_.Status -eq 'Up' })
 $others = @($allAdapters | Where-Object { $_.Status -eq 'Up' -and $tetherIdx -notcontains $_.ifIndex })

@@ -14,7 +14,7 @@ echo    3. Builds her persona model (ollama create lily-qwen35 - first time down
 echo       and creates your private phone pairing token (tunnel\pairing-token.txt)
 echo    4. Installs the Python pieces: CPU voice (PocketTTS), speech-to-text
 echo       (faster-whisper + base.en model download), optional GPU voice (Chatterbox)
-echo    5. Runs Lily's 96-check security self-test (npm test)
+echo    5. Runs Lily's 97-check security self-test (npm test)
 echo    6. Optional phone mode: makes the HTTPS certificate + Private-profile
 echo       firewall rule for Lily Pocket (port 3443)
 echo.
@@ -190,9 +190,9 @@ rem  5. Security self-test
 rem ---------------------------------------------------------------------------
 :selftest
 echo.
-echo === [5/6] Security self-test (96 checks, disposable test backend) ===
+echo === [5/6] Security self-test (97 checks, disposable test backend) ===
 echo      This never touches your real data or logs.
-choice /C YN /M "Run the 96-check security self-test now (about 1-2 minutes)"
+choice /C YN /M "Run the 97-check security self-test now (about 1-2 minutes)"
 if errorlevel 2 goto :phone_optional
 call npm test
 if errorlevel 1 goto :selftest_failed
@@ -269,7 +269,7 @@ echo  Read more            : README.md, INSTALL.md, docs\usage-guide.md
 echo  Security details     : lily-pocket\SECURITY-REVIEW.md + SECURITY-DECISIONS.md
 echo  Re-run the self-test : npm test   (or  npm run test:security:quick  for a fast pass)
 echo.
-echo  Reminder: do not publish tunnel\, data\, voices\, or your live pairing token.
+echo  Reminder: do not publish tunnel\, data\, or your live pairing token.
 echo ============================================================================
 pause
 exit /b 0

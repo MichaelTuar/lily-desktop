@@ -1,10 +1,12 @@
 @echo off
 setlocal
 title Lily Desktop - Stop
+cd /d "%~dp0"
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\stop-lily.ps1" %*
-if errorlevel 1 (
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" (
   echo.
   echo [!!] Lily did not shut down cleanly. Read the message above.
   pause
 )
-endlocal
+exit /b %RC%

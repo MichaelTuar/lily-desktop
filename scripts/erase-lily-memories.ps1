@@ -45,7 +45,7 @@ if ($isTest) {
   $scriptDir = $PSScriptRoot
 } else {
   # This script lives in scripts\ - the project root is one folder up.
-  $root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
+  $root = Split-Path -Parent $PSScriptRoot
   $dataDir = Join-Path $root 'data'
   $scriptDir = $PSScriptRoot
 }

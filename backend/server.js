@@ -774,13 +774,15 @@ app.get('/api/avatar', (req, res) => {
   fs.createReadStream(full).pipe(res);
 });
 
-// --- Lily's Game Night: the desktop prototype games, played on the phone ------
-// The ten standalone game HTML files stay on the PC's Desktop folder (never copied
-// into the repo). The phone's Game Night screen loads them in a WebView from this
-// authenticated door; relative voiceclips/ and Bouquet-backgrounds/ resolve under
-// /games/... too. Only the exact game HTML files and the two asset folders are
-// ever served - every other Desktop path is refused.
-const GAMES_ROOT = path.join(os.homedir(), 'Desktop');
+// --- Lily's Game Night: the bundled offline games (legacy phone door) ---------
+// The ten games ship inside the app's games\ folder (with voiceclips/ and
+// Bouquet-backgrounds/ beside them). Older phone builds can still fetch them
+// through this authenticated door; relative voiceclips/ and Bouquet-backgrounds/
+// resolve under /games/... too. Only the exact game HTML files and the two asset
+// folders are ever served - every other path is refused. Older installs without
+// a games\ folder fall back to the Desktop.
+const BUNDLED_GAMES_ROOT = path.join(__dirname, '..', 'games');
+const GAMES_ROOT = fs.existsSync(BUNDLED_GAMES_ROOT) ? BUNDLED_GAMES_ROOT : path.join(os.homedir(), 'Desktop');
 const GAME_FILES = [
   { id: 'bouquet', label: 'Bouquet', file: "Bouquet - Lily's Game Night.html" },
   { id: 'petal-drop', label: 'Petal Drop', file: "Assistant.exe - Petal Drop - Lily's Game Night.html" },

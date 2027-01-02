@@ -22,7 +22,7 @@
 # ============================================================================
 
 # This script lives in scripts\ - the project root is one folder up.
-$root = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { 'E:\Projects\lily-desktop' }
+$root = Split-Path -Parent $PSScriptRoot
 $backendDir = Join-Path $root 'backend'
 $healthUrl = 'http://127.0.0.1:3001/api/health'
 $httpsPort = 3443
@@ -174,13 +174,35 @@ if ($phoneDoor) {
     Write-Host '     For phone mode: quit Lily (or Stop Lily), then run this launcher again.' -ForegroundColor Yellow
     Write-Host '     (Not killing a running backend for you - your desktop session stays untouched.)' -ForegroundColor Yellow
   } else {
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+      Write-Host '[!!] Node.js is not installed or not on PATH.' -ForegroundColor Red
+      Write-Host '     Run setup-lily.bat once first (it installs the Node.js pieces and Lily''s app files).' -ForegroundColor Yellow
+      exit 1
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $backendDir 'server.js'))) {
+      Write-Host ('[!!] Missing backend\server.js in this folder: ' + $root) -ForegroundColor Red
+      Write-Host '     Re-download/extract the full Lily Desktop ZIP (keep the backend folder beside the .bat files).' -ForegroundColor Yellow
+      exit 1
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $root 'node_modules'))) {
+      Write-Host '[!!] node_modules is missing - run setup-lily.bat once (or npm install) before starting Lily.' -ForegroundColor Red
+      Write-Host '     setup-lily.bat installs the Node dependencies and Lily''s app files.' -ForegroundColor Yellow
+      exit 1
+    }
+    if (-not $remoteToken -or $remoteToken -match '(?i)REPLACE|CHANGEME|PLACEHOLDER|YOUR[_-]?TOKEN|<') {
+      Write-Host '[!!] Phone mode needs the pairing token, but tunnel\pairing-token.txt is missing or empty.' -ForegroundColor Red
+      Write-Host '     Run setup-lily.bat once (step 3 creates it), or run this now:' -ForegroundColor Yellow
+      Write-Host "     powershell -NoProfile -ExecutionPolicy Bypass -File `"$root\scripts\ensure-pairing-token.ps1`"" -ForegroundColor Yellow
+      Write-Host '     Then run Start Lily Phone.bat again.' -ForegroundColor Yellow
+      exit 1
+    }
     # Fail closed BEFORE launching: phone mode cannot start without its certificate.
     if (-not (Test-Path (Join-Path $tlsDir 'lily-server.pfx')) -or -not (Test-Path (Join-Path $tlsDir 'passphrase.txt'))) {
       Write-Host "[!!] Phone mode needs the HTTPS certificate, but it is missing from $tlsDir" -ForegroundColor Red
-      Write-Host '     Run this once, then try again:' -ForegroundColor Yellow
-      Write-Host '     powershell -NoProfile -ExecutionPolicy Bypass -File "E:\Projects\lily-desktop\scripts\generate-tls-cert.ps1"' -ForegroundColor Yellow
-      Write-Host '     (The backend will not open a plaintext LAN door - D19.)' -ForegroundColor Yellow
-      return
+      Write-Host '     Run setup-lily.bat once and answer Yes to the phone step, or run this now:' -ForegroundColor Yellow
+      Write-Host "     powershell -NoProfile -ExecutionPolicy Bypass -File `"$root\scripts\generate-tls-cert.ps1`"" -ForegroundColor Yellow
+      Write-Host '     Then run Start Lily Phone.bat again. (The backend never opens a plaintext LAN door - D19.)' -ForegroundColor Yellow
+      exit 1
     }
     # Backend is down => any Lily python workers still alive are orphans
     # (same cleanup as the desktop launcher).
@@ -211,15 +233,18 @@ if ($phoneDoor) {
         Write-Host "     Home Wi-Fi door: https://${lanIp}:$httpsPort (encrypted with the pinned cert - yellow light)" -ForegroundColor Green
       } else {
         Write-Host "[!!] Backend came up but the HTTPS phone door is NOT bound to 0.0.0.0 - check the backend window for the TLS error." -ForegroundColor Yellow
+        exit 1
       }
     }
     else {
-      Write-Host '[!!] Backend did not answer within 60s - check the backend window. Launching the app anyway (voice needs it).' -ForegroundColor Yellow
+      Write-Host '[!!] Backend did not answer within 60s - check the backend window.' -ForegroundColor Yellow
       $log = Join-Path $backendDir 'backend-err.log'
-      if (Test-Path $log) {
-        $tail = Get-Content $log -Tail 4 -ErrorAction SilentlyContinue
+      if (Test-Path -LiteralPath $log) {
+        $tail = Get-Content -LiteralPath $log -Tail 4 -ErrorAction SilentlyContinue
         foreach ($line in $tail) { Write-Host "     $line" -ForegroundColor DarkYellow }
       }
+      Write-Host '     Fix the error above and run Start Lily Phone.bat again (or run setup-lily.bat once).' -ForegroundColor Yellow
+      exit 1
     }
   }
 }

@@ -2,7 +2,7 @@
 
 A running record of what changed in Lily Desktop. Newest at the top.
 
-## 2027-01-01 (final) - Offline Game Night, optional Checkers jumps, mobile controls & USB-tether safety (local WIP, not pushed)
+## 2027-01-01 (final) - Offline Game Night, optional Checkers jumps, mobile controls & USB-tether safety (v1.2.0)
 
 - **Checkers - captures are now optional:** if a jump and a normal step are both available, both are legal for you and for the AI. Multi-jump chains still keep jumping once you choose one (same piece continues), and the AI minimax uses the identical rules so it captures when it is worthwhile without being forced into bad jumps. Help, status text and hints updated ("pieces that can capture" instead of "must capture"). No new voice clips.
 - **Game Night on the phone is now 100% offline in the APK:** all ten games plus 4,112 Opus voice clips (35.89 MB) and the Bouquet backgrounds ship as a 40.31 MB local pack in `lily-pocket/app/src/main/assets/games/`. GameNight.kt serves only those bundled files through a local fake origin with Range support, `Cache-Control: no-store` and `LOAD_NO_CACHE` - no `/api/games` call, no PC, no Wi-Fi and no token needed; it opens instantly and plays in airplane mode.

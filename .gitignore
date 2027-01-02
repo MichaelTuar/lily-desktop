@@ -22,8 +22,9 @@ assets/whisper/
 assets/luxtts/
 
 # ── licensed / personal media ──────────────────────────────────
-# VRM avatars and voice clips are loaded from disk at runtime;
-# they are personal or licensed and should not be published.
+# VRM avatars and voice clips are loaded from disk at runtime.
+# Only the owner-made cast assets explicitly listed below ship in the repo;
+# any other avatar or voice clip you add locally stays ignored.
 assets/avatars/*.vrm
 assets/avatars/*.glb
 voices/*.wav
@@ -48,10 +49,20 @@ tunnel/
 !assets/avatars/.gitkeep
 !voices/.gitkeep
 
-# starter pack: owner-made assets that DO ship (everything else stays private)
+# cast pack: owner-made cast avatars, pets and reference voices that DO ship
 !assets/avatars/Lily.vrm
 !assets/avatars/Noah.vrm
+!assets/avatars/Violet.vrm
+!assets/avatars/Iris.vrm
+!assets/avatars/Ren.vrm
+!assets/avatars/Oren.vrm
+!assets/avatars/Assistant.vrm
 !assets/avatars/MochiPet.vrm
 !assets/avatars/LumiPet.vrm
 !voices/Noah.wav
+!voices/violet.wav
+!voices/Iris.wav
+!voices/Ren.wav
+!voices/Oren.wav
+!voices/assistant.wav
 !voices/lily cozy gentle and encouraging.wav

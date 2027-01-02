@@ -200,8 +200,8 @@ provide Lily: useful for asking questions, brainstorming, or getting help with d
 - **Chat text size (accessibility):** the gear settings has a **Chat text size** row with **− / +** buttons (10–22 px, default 13 px) and Reset — bigger or smaller conversation bubbles and message box, saved on this PC.
 - **Honesty rule + always-on guardrail:** the persona starter text and both Modelfiles now say to be honest when unsure, and to question strange or impossible claims (an animal living on the moon, a made-up phone feature) — say you're confused or don't think that's real and ask the user to explain — instead of playing along or inventing facts. The backend also attaches a short **honesty guardrail** to the system field for **every model and persona**, so it still applies on a custom or empty persona (prompt-level steer, not a mathematical guarantee — small local GGUFs can still slip). Existing installs can paste the new rule into their persona and rebuild with `ollama create lily-g4b -f Modelfile.lily-g4b`.
 
-**Starter pack included:** the repo ships owner-made starter assets so a fresh clone is not empty-handed — avatars **`Lily.vrm`** (the primary desktop + phone model), **`Noah.vrm`**, and the two pet models **`MochiPet.vrm`** + **`LumiPet.vrm`** in `assets\avatars\`, plus two VoiceBox-made voices in `voices\`: **`lily cozy gentle and encouraging.wav`** (the phone's default voice) and **`Noah.wav`**.
-Other avatars and voice clips are personal and stay gitignored - that includes the rest of the cast's VRMs (Violet, Iris, Ren, Oren and The Assistant's robot body `Assistant.vrm`) and their reference voices. Drop any `.vrm` into `assets\avatars\` (or add your own friend from the picker) and the roster picks it up; see Install - do these in order.
+**Cast pack included:** the repo ships the full cast's owner-made assets so a fresh clone has everyone ready to load — avatars **`Lily.vrm`** (the primary desktop + phone model), **`Noah.vrm`**, **`Violet.vrm`**, **`Iris.vrm`**, **`Ren.vrm`**, **`Oren.vrm`** and The Assistant's robot body **`Assistant.vrm`**, plus the two pet models **`MochiPet.vrm`** + **`LumiPet.vrm`**, in `assets\avatars\`. The matching reference voices are in `voices\`: **`lily cozy gentle and encouraging.wav`** (the phone's default voice), **`Noah.wav`**, **`violet.wav`**, **`Iris.wav`**, **`Ren.wav`**, **`Oren.wav`** and **`assistant.wav`**.
+Any other avatar or voice clip you add locally stays gitignored. Drop any `.vrm` into `assets\avatars\` or `.wav` into `voices\` (or add your own friend from the picker) and the roster picks it up; see Install - do these in order.
 
 ## Make her yours
 
@@ -496,7 +496,7 @@ On days I felt overwhelmed by doing all this and found myself literally asking t
 - *Mega Man Battle Network* — Capcom. Fan inspiration; this project is not affiliated
   with or endorsed by Capcom.
 
-**License:** Lily's own source code, documentation, starter avatars and starter voices are
+**License:** Lily's own source code, documentation, cast avatars and reference voices are
 **source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE)** — free for
 personal, educational, research and other noncommercial use; **commercial use requires
 written permission from the author** (full terms in [`LICENSE`](LICENSE)). Each third-party
